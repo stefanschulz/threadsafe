@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="component" method="upgrade">
+    <name>ThreadSafe Connector</name>
+    <author>ThreadSafe</author>
+    <version>0.0.0-dev</version>
+    <description>Lets a central ThreadSafe back up this site by itself: encrypted backups, started and fetched by the schedule of your own server. Needs PHP 8.4 or newer.</description>
+    <php_minimum>8.4</php_minimum>
+    <scriptfile>script.php</scriptfile>
+    <files folder="site">
+        <filename>agent.php</filename>
+        <filename>index.html</filename>
+        <filename>threadsafe-backup.php</filename>
+    </files>
+    <administration>
+        <menu>ThreadSafe Connector</menu>
+        <files folder="admin">
+            <filename>threadsafeconnector.php</filename>
+            <filename>index.html</filename>
+            <folder>includes</folder>
+        </files>
+    </administration>
+</extension>

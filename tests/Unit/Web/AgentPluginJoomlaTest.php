@@ -13,7 +13,7 @@ use ThreadSafe\Web\BackupWorkspace;
 
 /**
  * What the Joomla component `com_threadsafeconnector` asks of the tool (docs/PHASE17.md 3.5): the same class as the WordPress plugin and the PrestaShop
- * module, with the site root where the pointer lies (a place that an update of the component does not reach) and the workspace in `tmp`.
+ * module, with `tmp` where the pointer lies (a place that an update of the component does not reach, docs/PHASE17.md 3.3) and the workspace in `tmp`.
  */
 final class AgentPluginJoomlaTest extends TestCase
 {
@@ -44,17 +44,17 @@ final class AgentPluginJoomlaTest extends TestCase
 
     private function component(): AgentPlugin
     {
-        return new AgentPlugin($this->site, $this->site, $this->component, null, 'threadsafe-backup.php', 'joomla');
+        return new AgentPlugin($this->site, $this->tmp, $this->component, null, 'threadsafe-backup.php', 'joomla');
     }
 
-    public function testActivationMakesTheWorkspaceInTmpAndWritesThePointerBesideTheConfiguration(): void
+    public function testActivationMakesTheWorkspaceAndTheDoorsPointerInTmp(): void
     {
         $workspace = $this->component()->activate($this->tmp);
 
         self::assertMatchesRegularExpression('~/tmp/threadsafe-[0-9a-f]{16}$~', $workspace->directory());
         self::assertSame($workspace->directory(), $this->component()->workspacePath());
         self::assertTrue($this->component()->isOn());
-        self::assertFileExists($this->site . '/threadsafe-agent.php', 'where the door finds it: outside the component directory, which an update replaces');
+        self::assertFileExists($this->tmp . '/threadsafe-agent.php', 'where the door finds it: in tmp, outside the component directory, which an update replaces');
         self::assertFileDoesNotExist($this->component . '/threadsafe-agent.php');
     }
 
@@ -70,7 +70,7 @@ final class AgentPluginJoomlaTest extends TestCase
         self::assertSame($this->site, $profile->path);
         self::assertSame([$key], $profile->encryption?->recipients);
         self::assertContains('/components/com_threadsafeconnector/agent.php', $profile->excludePaths, 'a copy of the site must not carry the door');
-        self::assertContains('/threadsafe-agent.php', $profile->excludePaths, 'nor the pointer to the workspace');
+        self::assertContains('/tmp/threadsafe-agent.php', $profile->excludePaths, 'nor the pointer to the workspace');
         self::assertContains('/tmp/' . basename($workspace->directory()) . '/', $profile->excludePaths, 'the workspace inside the site is left out');
         self::assertContains('*.log', $profile->excludePaths);
     }
@@ -113,7 +113,7 @@ final class AgentPluginJoomlaTest extends TestCase
 
         $this->component()->uninstall(false);
 
-        self::assertFileDoesNotExist($this->site . '/threadsafe-agent.php');
+        self::assertFileDoesNotExist($this->tmp . '/threadsafe-agent.php');
         self::assertFileExists($storage . '/customer.zip');
     }
 }
