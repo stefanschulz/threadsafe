@@ -24,7 +24,7 @@ TARGET_PORT="${TARGET_PORT:-8290}"
 
 # dc <args>: docker compose with all profiles of the test environment
 dc() {
-    docker compose -f "$COMPOSE_FILE" --profile target --profile tools --profile web --profile joomla --profile wordpress --profile fresh --profile psconnector "$@"
+    docker compose -f "$COMPOSE_FILE" --profile target --profile tools --profile web --profile joomla --profile wordpress --profile fresh --profile psconnector --profile joomlaconnector "$@"
 }
 
 log() {

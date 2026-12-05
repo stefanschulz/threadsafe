@@ -1,0 +1,12 @@
+# The tool next to the door is a whole program with a page of its own: only agent.php (the door) is meant to be reached from outside. Joomla puts no
+# .htaccess around a component, so the tool is closed here (docs/PHASE17.md 3.2). A web server that does not read .htaccess (nginx) needs the same rule in
+# its own configuration: deny components/com_threadsafeconnector/threadsafe-backup.php.
+<Files "threadsafe-backup.php">
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</Files>

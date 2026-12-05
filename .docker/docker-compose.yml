@@ -292,6 +292,44 @@ services:
       - psconnector_data:/var/www/html
       - ./target-restore-limits.conf:/etc/apache2/conf-enabled/threadsafe-restore-limits.conf:ro
 
+  # A Joomla 6 (PHP 8.4) and a Joomla 5.4 (PHP 8.3) of their own for the component com_threadsafeconnector (profile "joomlaconnector"; docs/PHASE17.md 5): each has
+  # its own database on the `db` service and its own volume, so that the Joomla sites of the migration tests stay as they are. The images only unpack Joomla;
+  # tests/stack/seed-joomla-connector.sh installs it with the command line installer. The limits are those of a modest shared host.
+  joomlaconnector6:
+    profiles: ["joomlaconnector"]
+    image: joomla:${JOOMLAC6_TAG:-6-php8.4-apache}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${JOOMLAC6_PORT:-8690}:80"
+    environment:
+      JOOMLA_DB_HOST: db
+      JOOMLA_DB_USER: root
+      JOOMLA_DB_PASSWORD: ${DB_ROOT_PASSWORD:-prestashop}
+      JOOMLA_DB_NAME: joomlac6
+    volumes:
+      - joomlaconnector6_data:/var/www/html
+      - ./target-restore-limits.conf:/etc/apache2/conf-enabled/threadsafe-restore-limits.conf:ro
+
+  # Joomla 5.4 on PHP 8.3: the floor of Joomla 5 has no PHP 8.4 image; the component must refuse it (docs/PHASE17.md 3.7).
+  joomlaconnector5:
+    profiles: ["joomlaconnector"]
+    image: joomla:${JOOMLAC5_TAG:-5.4-php8.3-apache}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${JOOMLAC5_PORT:-8691}:80"
+    environment:
+      JOOMLA_DB_HOST: db
+      JOOMLA_DB_USER: root
+      JOOMLA_DB_PASSWORD: ${DB_ROOT_PASSWORD:-prestashop}
+      JOOMLA_DB_NAME: joomlac5
+    volumes:
+      - joomlaconnector5_data:/var/www/html
+      - ./target-restore-limits.conf:/etc/apache2/conf-enabled/threadsafe-restore-limits.conf:ro
+
   # Development tools (PHP 8.4 CLI + pdo_mysql + Composer). Not started by `up`; use:
   #   docker compose --profile tools run --rm tools composer install
   #   docker compose --profile tools run --rm tools composer check
@@ -319,6 +357,9 @@ services:
       - wordpresscache_data:/wordpresscache
       # the shop of the module threadsafeconnector (profile "psconnector"; docs/PHASE15.md 5)
       - psconnector_data:/psconnector
+      # the Joomla sites of the component com_threadsafeconnector (profile "joomlaconnector"; docs/PHASE17.md 5)
+      - joomlaconnector6_data:/joomlaconnector6
+      - joomlaconnector5_data:/joomlaconnector5
       # the host with nothing on it (profile "fresh"): its /var/www
       - fresh_www:/shops/fresh
     depends_on:
@@ -364,4 +405,8 @@ volumes:
     name: threadsafe-dev_wordpresscache_data${VOLUME_SUFFIX:-}
   psconnector_data:
     name: threadsafe-dev_psconnector_data${VOLUME_SUFFIX:-}
+  joomlaconnector6_data:
+    name: threadsafe-dev_joomlaconnector6_data${VOLUME_SUFFIX:-}
+  joomlaconnector5_data:
+    name: threadsafe-dev_joomlaconnector5_data${VOLUME_SUFFIX:-}
   composer_cache:

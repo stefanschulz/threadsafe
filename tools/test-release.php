@@ -261,7 +261,7 @@ mkdir($site, 0777, true);
 $opened = $haveUnzip && $run('unzip -q -o -d ' . escapeshellarg($site) . ' ' . escapeshellarg("$dir/$component"))[0] === 0;
 $check("$component unpacks with unzip", $opened);
 if ($opened) {
-    foreach (['com_threadsafeconnector.xml', 'script.php', 'site/agent.php', 'site/threadsafe-backup.php', 'admin/threadsafeconnector.php', 'admin/includes/connector.php', 'admin/includes/page.php'] as $file) {
+    foreach (['com_threadsafeconnector.xml', 'script.php', 'site/.htaccess', 'site/agent.php', 'site/threadsafe-backup.php', 'admin/threadsafeconnector.php', 'admin/includes/connector.php', 'admin/includes/page.php'] as $file) {
         $check("the component holds $file", is_file("$site/$file"));
     }
     $manifest = (string) file_get_contents("$site/com_threadsafeconnector.xml");

@@ -45,6 +45,11 @@ tests/stack/run.sh            # seed → clone → PHPUnit phase 1 (incl. the mi
                               # `seed-prestashop-connector.sh`, with limits of 5 s / 64 MB: the built ZIP is installed through the module manager of the back office, its page sets the key
                               # and pairs the agent, the central side makes a backup through it and opens it with `age`, the door and nothing else of the module is served, disabling and
                               # enabling keep the pairing, an update keeps the pairing and the archives, an uninstall leaves the archives, `docs/PHASE15.md` 5)
+                              # → phase 4j (group `connector-joomla`: the Joomla component `com_threadsafeconnector` in a Joomla 6 on PHP 8.4 of its own, the services `joomlaconnector6` and
+                              # `joomlaconnector5` (Joomla 5.4 on PHP 8.3) seeded by `seed-joomla-connector.sh`, with limits of 5 s / 64 MB: the built ZIP is installed with the extension
+                              # installer of Joomla, its page sets the key and pairs the agent, the central side makes a backup through it and opens it with `age`, the door is all that
+                              # the web server hands out of the component, the switch of the agent keeps the pairing, an update keeps the pairing and the archives, a removal leaves the
+                              # archives, and on PHP 8.3 the door answers nothing, `docs/PHASE17.md` 5)
 tests/stack/cross.sh          # backups across the two kinds of database server (MySQL 8.4 -> MariaDB and back), needs the source seeded on both
 ```
 
@@ -88,6 +93,14 @@ To try the module by hand with a central ThreadSafe: build the package (`php too
 `threadsafe-connector-prestashop-1.3.0-dev.zip` in the back office (*Modules > Module Manager > Upload a module*), open its page, paste a public key, **Save**, **Pair** with the
 address `http://prestashopconnector/modules/threadsafeconnector/agent.php` and the plain-http box, switch it on, and give the string to the central side: the service `web` (port 8390) is a
 running ThreadSafe in the same network, or use `threadsafe profile add ... --pairing-file=FILE --plain-http` from the tools container.
+
+## The Joomla sites of the component
+
+`seed-joomla-connector.sh` makes the databases `joomlac6` and `joomlac5` and starts the services `joomlaconnector6` (Joomla 6 on PHP 8.4, port 8690) and `joomlaconnector5`
+(Joomla 5.4 on PHP 8.3, port 8691, which has no PHP 8.4 image: it only shows that the door says nothing there). The images only unpack Joomla; the script installs it with the command
+line installer (`admin` / `Connector-Pass-1234`, a throw-away password of the test sites). They are sites of their own: the Joomla sites of the migration tests are the baseline of
+those tests. The test mounts the volume of the first at `/var/www/html` of the tools container, as `run.sh` does, and installs the ZIP with `cli/joomla.php extension:install` as the
+user of the web server; the installer of Joomla unpacks next to the ZIP, so the directory of the ZIP must be writable for that user.
 
 ## What is seeded
 

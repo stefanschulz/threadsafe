@@ -140,7 +140,7 @@ final class ConnectorBuilderTest extends TestCase
 
         $entries = $this->entries($zip);
         self::assertSame($names, array_keys($entries));
-        foreach (['com_threadsafeconnector.xml', 'script.php', 'site/agent.php', 'site/threadsafe-backup.php', 'admin/threadsafeconnector.php', 'admin/includes/connector.php', 'admin/includes/page.php'] as $file) {
+        foreach (['com_threadsafeconnector.xml', 'script.php', 'site/.htaccess', 'site/agent.php', 'site/threadsafe-backup.php', 'admin/threadsafeconnector.php', 'admin/includes/connector.php', 'admin/includes/page.php'] as $file) {
             self::assertArrayHasKey($file, $entries, 'Joomla wants the manifest at the root of the archive');
         }
         self::assertSame('<?php // the tool', $entries['site/threadsafe-backup.php']);
