@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Added
+
+- **A Joomla component for the connector** (phase 17): `threadsafe-connector-joomla-X.Y.Z.zip` installs in the extension manager of Joomla 5.4 and 6 (PHP 8.4 or newer; an older PHP is refused at the install), pairs the agent on its page *Components > ThreadSafe Connector* and keeps the workspace in `tmp/`. The component closes the tool next to its door with a `.htaccess`. Proven in Docker on three database servers; not yet tried on a real site. See [docs/CONNECTOR.md](docs/CONNECTOR.md).
+
 ## [1.3.0] - 2026-11-24
 
 **The PrestaShop module of the connector** (phase 15). It builds on 1.2.0. Nothing changes for an installation that does not use the module. Field test on one real PrestaShop 9.0.2 shop on a host without SSH: pairing, two backups, `verify` with the key, the module switched off and on, and a restore with `threadsafe-restore.php`; the findings are fixed below. Not tried: PHP older than 8.4 at the door, a host without `.htaccess`, a shop of someone else's.

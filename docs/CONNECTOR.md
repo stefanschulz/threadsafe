@@ -33,6 +33,17 @@ Where things live: the module is in `modules/threadsafeconnector/`; the settings
 
 PrestaShop's `modules/.htaccess` denies every PHP file; the module brings its own `.htaccess` that opens only `agent.php`. On a web server that ignores `.htaccess` (nginx) the door answers 403 and `profile test` says so: allow that one file in the server's configuration. Disabling the module switches the agent off, enabling it brings the same pairing back, and uninstalling removes the pairing and leaves the archives unless the box on the page says otherwise. Clearing the cache does not touch the workspace.
 
+### Joomla (the component)
+
+For Joomla 5.4 and 6 on **PHP 8.4 or newer**. Joomla 5 can run on older PHP; the component then refuses to install and says so, and a Joomla 5 site on PHP 8.3 cannot use the connector. It is one component, `com_threadsafeconnector`, and does the same as the plugin and the module.
+
+1. Download `threadsafe-connector-joomla-X.Y.Z.zip` from the release and install it in the administration (*System > Install > Extensions > Upload Package File*), or with `php cli/joomla.php extension:install --path=FILE` as the user of the web server (the installer of Joomla unpacks next to the ZIP, so that directory must be writable for that user).
+2. Open *Components > ThreadSafe Connector*. Steps 3 to 5 of the WordPress plugin are the same: your public key and what to leave out, the id of the profile and **Pair** (the pairing string is shown **once**), then switch the agent **on**. The address to enter is that of `components/com_threadsafeconnector/agent.php` on the public address of the site; the page asks the web server whether the door is reachable.
+
+Where things live: the component is in `components/com_threadsafeconnector/` (the door `agent.php` and the tool) and `administrator/components/com_threadsafeconnector/` (the page); the settings, the pairing and the archives are in `tmp/threadsafe-<random>/`, which an update of the component and the cleaning of the cache of Joomla do not touch; a pointer file `tmp/threadsafe-agent.php` finds that directory. All of it is left out of the backups, and a restored copy of the site has no agent.
+
+Joomla has no `.htaccess` around a component, so the component brings one that closes the tool next to the door (`threadsafe-backup.php` answers 403 from outside; only `agent.php` is meant to be reached). On a web server that ignores `.htaccess` (nginx) add that rule to the server's configuration: deny `components/com_threadsafeconnector/threadsafe-backup.php`. **Switching the component off in the extension manager does not close the door**: Joomla runs no code of the component then. Use **Switch it off** on the page of the component (or uninstall it). Uninstalling removes the pointer and the pairing and leaves the archives unless the box on the page says otherwise.
+
 ## 3. Set it up with the file (any PHP site)
 
 Use `threadsafe-backup.php` as in [BACKUP.md](BACKUP.md) section 11: in the wizard the step *The agent* pairs the site and switches the agent on and off; in a shell `php threadsafe-backup.php agent --setup ...` does the same. `THREADSAFE_WORKSPACE` (or `--workspace`) puts the settings and the archives outside the directory of the tool, so that a replaced tool keeps them.
@@ -61,7 +72,7 @@ In the web interface the form *New remote profile* takes the string. An existing
 
 ## 6. Updating and removing
 
-An update of the plugin or module (upload the newer ZIP over it and replace) keeps the pairing, the settings and the archives. To remove everything by hand: switch the agent off, forget the pairing on the plugin page, delete the plugin and the directory `wp-content/uploads/threadsafe-<random>/`.
+An update of the plugin, module or component (upload the newer ZIP over it and replace) keeps the pairing, the settings and the archives. To remove everything by hand: switch the agent off, forget the pairing on the plugin page, delete the plugin and the directory `wp-content/uploads/threadsafe-<random>/`.
 
 ## 7. Limits
 
@@ -71,4 +82,5 @@ An update of the plugin or module (upload the newer ZIP over it and replace) kee
 - `backup` and `restore` on the command line print nothing between their first and their last line.
 - A run that the central side gives up leaves the run on the site marked as running for up to 7 minutes; a new backup started within that time takes it up instead of making another.
 - The PrestaShop module is proven in Docker (PrestaShop 9.0.2 on three database servers, 9.1 and 9.2.1 on MariaDB 10.11) and was tried on one real shop (PrestaShop 9.0.2: pairing, two backups, `verify`, off and on, a restore with the wizard). PHP older than 8.4 at the door and a host without `.htaccess` are not tried; a restored shop has no agent (the tool leaves itself out of every backup), so the module is installed and paired anew there.
-- Joomla and other satellites are not part of this release.
+- The Joomla component is proven in Docker (Joomla 6 on PHP 8.4 on three database servers; Joomla 5.4 on PHP 8.3 only shows that the install is refused and the door is silent) and has not been tried on a real site yet. Joomla 5 on PHP 8.4 was not available as an image. A restored site has no agent: the component is installed and paired anew there.
+- Other satellites are not part of this release.
