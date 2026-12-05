@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="component" method="upgrade">
+    <name>com_threadsafespike</name>
+    <version>0.0.1</version>
+    <php_minimum>__PHPMIN__</php_minimum>
+    <administration>
+        <menu>ThreadSafe spike</menu>
+        <files folder="admin">
+            <filename>threadsafespike.php</filename>
+        </files>
+    </administration>
+</extension>

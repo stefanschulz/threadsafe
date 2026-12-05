@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="plugin" group="system" method="upgrade">
+    <name>plg_system_threadsafespike</name>
+    <version>0.0.1</version>
+    <description>Spike of phase 17</description>
+    <namespace path="src">ThreadSafe\Spike\Plugin\System\Threadsafespike</namespace>
+    <php_minimum>__PHPMIN__</php_minimum>
+    <files>
+        <folder plugin="threadsafespike">services</folder>
+        <folder>src</folder>
+        <filename>agent.php</filename>
+    </files>
+</extension>
