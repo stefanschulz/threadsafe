@@ -42,14 +42,15 @@ final class AgentPlugin
     private const array SITE_TYPES = [
         'wordpress' => ['WordPress', 'wp-config.php'],
         'prestashop9' => ['PrestaShop', 'app/config/parameters.php'],
+        'joomla' => ['Joomla', 'configuration.php'],
     ];
 
     /**
-     * @param string $siteRoot         the directory of the site (WordPress: ABSPATH; PrestaShop: _PS_ROOT_DIR_)
-     * @param string $contentDirectory WordPress: `wp-content`; PrestaShop: `modules`. The pointer file lies there, where an update of the plugin or module does not reach
+     * @param string $siteRoot         the directory of the site (WordPress: ABSPATH; PrestaShop: _PS_ROOT_DIR_; Joomla: JPATH_ROOT)
+     * @param string $contentDirectory WordPress: `wp-content`; PrestaShop: `modules`; Joomla: a directory that an update of the component does not reach (docs/PHASE17.md 3.3). The pointer file lies there, where an update of the plugin or module does not reach
      * @param string $toolDirectory    the directory of the plugin or module, where the tool and its entry file are
      * @param string $script           the file name of the tool
-     * @param string $siteType         the website type the site must be: `wordpress` or `prestashop9` (docs/PHASE15.md 3.5)
+     * @param string $siteType         the website type the site must be: `wordpress`, `prestashop9` or `joomla` (docs/PHASE15.md 3.5, docs/PHASE17.md 3.5)
      */
     public function __construct(
         private readonly string $siteRoot,
