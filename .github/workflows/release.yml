@@ -62,6 +62,7 @@ jobs:
             dist/release/threadsafe-backup.php
             dist/release/threadsafe-connector-*.zip
             dist/release/threadsafe-connector-prestashop-*.zip
+            dist/release/threadsafe-connector-joomla-*.zip
             dist/release/SHA256SUMS
             release-notes.md
           if-no-files-found: error
@@ -119,5 +120,6 @@ jobs:
             release/dist/release/threadsafe-backup.php \
             release/dist/release/threadsafe-connector-"$VERSION".zip \
             release/dist/release/threadsafe-connector-prestashop-"$VERSION".zip \
+            release/dist/release/threadsafe-connector-joomla-"$VERSION".zip \
             release/dist/release/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --title "ThreadSafe $VERSION" --notes-file release/release-notes.md --verify-tag $PRE

@@ -130,12 +130,40 @@ final class ConnectorBuilderTest extends TestCase
         ConnectorBuilder::stampVersion("<?php // no version\n", '2.0.0', 'prestashop');
     }
 
+    public function testThePackageOfTheJoomlaComponentHasItsManifestAtTheRootAndTheToolInSite(): void
+    {
+        $name = ConnectorBuilder::packageName('1.4.0', 'joomla');
+        self::assertSame('threadsafe-connector-joomla-1.4.0.zip', $name);
+        $zip = $this->directory . '/out/' . $name;
+
+        $names = (new ConnectorBuilder(dirname(__DIR__, 3), 'joomla'))->write($zip, $this->tool(), '1.4.0', 1_700_000_000);
+
+        $entries = $this->entries($zip);
+        self::assertSame($names, array_keys($entries));
+        foreach (['com_threadsafeconnector.xml', 'script.php', 'site/agent.php', 'site/threadsafe-backup.php', 'admin/threadsafeconnector.php', 'admin/includes/connector.php', 'admin/includes/page.php'] as $file) {
+            self::assertArrayHasKey($file, $entries, 'Joomla wants the manifest at the root of the archive');
+        }
+        self::assertSame('<?php // the tool', $entries['site/threadsafe-backup.php']);
+        self::assertStringContainsString('<version>1.4.0</version>', $entries['com_threadsafeconnector.xml']);
+        self::assertStringNotContainsString('0.0.0-dev', $entries['com_threadsafeconnector.xml']);
+    }
+
+    public function testTheVersionElementOfTheManifestIsFoundOnceOrRefused(): void
+    {
+        self::assertSame('<version>2.0.0-rc.1</version>', ConnectorBuilder::stampVersion('<version>0.0.0-dev</version>', '2.0.0-rc.1', 'joomla'));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('exactly one');
+
+        ConnectorBuilder::stampVersion('<extension/>', '2.0.0', 'joomla');
+    }
+
     public function testAKindThatDoesNotExistIsRefused(): void
     {
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('no satellite of the kind');
 
-        new ConnectorBuilder(dirname(__DIR__, 3), 'joomla');
+        new ConnectorBuilder(dirname(__DIR__, 3), 'drupal');
     }
 
     public function testAMissingToolIsRefused(): void

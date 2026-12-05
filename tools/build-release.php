@@ -126,7 +126,12 @@ try {
     $modulePath = rtrim($output, '/') . '/' . $moduleName;
     (new ConnectorBuilder($root, 'prestashop'))->write($modulePath, $backupPath, $version, $epoch);
 
-    $sums = ReleaseBuilder::checksums([ReleaseBuilder::packageName($version) => $zipPath, 'threadsafe-install.php' => $installPath, 'threadsafe-restore.php' => $restorePath, 'threadsafe-backup.php' => $backupPath, ConnectorBuilder::packageName($version) => $connectorPath, $moduleName => $modulePath]);
+    // the Joomla component: one extension for the extension manager of Joomla, the manifest at the root of the ZIP (docs/PHASE17.md 3.8)
+    $componentName = ConnectorBuilder::packageName($version, 'joomla');
+    $componentPath = rtrim($output, '/') . '/' . $componentName;
+    (new ConnectorBuilder($root, 'joomla'))->write($componentPath, $backupPath, $version, $epoch);
+
+    $sums = ReleaseBuilder::checksums([ReleaseBuilder::packageName($version) => $zipPath, 'threadsafe-install.php' => $installPath, 'threadsafe-restore.php' => $restorePath, 'threadsafe-backup.php' => $backupPath, ConnectorBuilder::packageName($version) => $connectorPath, $moduleName => $modulePath, $componentName => $componentPath]);
     file_put_contents(rtrim($output, '/') . '/SHA256SUMS', $sums);
 } catch (RuntimeException $e) {
     fwrite(STDERR, 'error: ' . $e->getMessage() . "\n");

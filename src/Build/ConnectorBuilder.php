@@ -17,8 +17,10 @@ use ThreadSafe\Core\Version;
  *   of the plugin (`* Version:`).
  * - `prestashop`: `threadsafe-connector-prestashop-X.Y.Z.zip`, which the module manager of PrestaShop unpacks into `modules/threadsafeconnector/`; the
  *   version stands in the constructor of the module (`$this->version = '...';`).
+ * - `joomla`: `threadsafe-connector-joomla-X.Y.Z.zip`, the component `com_threadsafeconnector` for the extension manager of Joomla (docs/PHASE17.md 3.8);
+ *   the manifest lies at the root of the archive, as Joomla wants it, and the tool in `site/`; the version stands in the manifest (`<version>`).
  *
- * The top directory of the archive is the name that the CMS expects. Like the other packages it is written by our own writer with one time for every
+ * The top directory of the archive is the name that the CMS expects (the Joomla component has none). Like the other packages it is written by our own writer with one time for every
  * file, so two builds of one input are the same bytes.
  */
 final class ConnectorBuilder
@@ -35,6 +37,7 @@ final class ConnectorBuilder
     private const array KINDS = [
         'wordpress' => ['directory' => 'threadsafe-connector', 'main' => 'threadsafe-connector.php', 'version' => '/^( \* Version:\h+)\S+()/m', 'package' => 'threadsafe-connector-'],
         'prestashop' => ['directory' => 'threadsafeconnector', 'main' => 'threadsafeconnector.php', 'version' => '/(\$this->version = \')[^\']+(\';)/', 'package' => 'threadsafe-connector-prestashop-'],
+        'joomla' => ['directory' => 'com_threadsafeconnector', 'main' => 'com_threadsafeconnector.xml', 'version' => '~(<version>)[^<]+(</version>)~', 'package' => 'threadsafe-connector-joomla-', 'top' => '', 'tool' => 'site/'],
     ];
 
     private readonly string $source;
@@ -43,9 +46,15 @@ final class ConnectorBuilder
 
     private readonly string $main;
 
+    /** What the names of the entries start with: the directory, or nothing where the CMS wants the files at the root of the archive. */
+    private readonly string $prefix;
+
+    /** Where the tool lies in the archive, relative to the prefix. */
+    private readonly string $toolPath;
+
     /**
      * @param string $root the root of the source tree (the directory that holds `satellites/`)
-     * @param string $kind `wordpress` or `prestashop`
+     * @param string $kind `wordpress`, `prestashop` or `joomla`
      *
      * @throws RuntimeException there is no satellite of that kind
      */
@@ -54,6 +63,9 @@ final class ConnectorBuilder
         $kinds = self::KINDS[$kind] ?? throw new RuntimeException("There is no satellite of the kind \"$kind\".");
         $this->directory = $kinds['directory'];
         $this->main = $kinds['main'];
+        $top = $kinds['top'] ?? $kinds['directory'];
+        $this->prefix = $top === '' ? '' : $top . '/';
+        $this->toolPath = ($kinds['tool'] ?? '') . self::TOOL;
         $this->source = rtrim(str_replace('\\', '/', $root), '/') . '/satellites/' . $kind . '/' . $this->directory;
     }
 
@@ -83,7 +95,11 @@ final class ConnectorBuilder
         $count = 0;
         $stamped = preg_replace($pattern, '${1}' . $version . '${2}', $source, -1, $count);
         if ($count !== 1 || $stamped === null) {
-            throw new RuntimeException('The main file of the ' . ($kind === 'wordpress' ? 'plugin has not exactly one header line "Version:".' : 'module has not exactly one line "$this->version = \'...\';".'));
+            throw new RuntimeException('The main file of the ' . match ($kind) {
+                'wordpress' => 'plugin has not exactly one header line "Version:".',
+                'joomla' => 'component has not exactly one element <version>.',
+                default => 'module has not exactly one line "$this->version = \'...\';".',
+            });
         }
 
         return $stamped;
@@ -150,15 +166,15 @@ final class ConnectorBuilder
                 if ($relative === $this->main) {
                     $content = self::stampVersion($content, $version, $this->kind);
                 }
-                $names[] = $this->directory . '/' . $relative;
-                $zip->addString($this->directory . '/' . $relative, $content, $epoch, 0100644);
+                $names[] = $this->prefix . $relative;
+                $zip->addString($this->prefix . $relative, $content, $epoch, 0100644);
             }
             $content = @file_get_contents($tool);
             if ($content === false) {
                 throw new RuntimeException('Cannot read the backup tool "' . $tool . '".');
             }
-            $names[] = $this->directory . '/' . self::TOOL;
-            $zip->addString($this->directory . '/' . self::TOOL, $content, $epoch, 0100644);
+            $names[] = $this->prefix . $this->toolPath;
+            $zip->addString($this->prefix . $this->toolPath, $content, $epoch, 0100644);
             $zip->close();
         } catch (ZipException $e) {
             throw new RuntimeException('Cannot write the plugin: ' . $e->getMessage(), 0, $e);
