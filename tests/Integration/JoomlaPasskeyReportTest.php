@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
 use ThreadSafe\Core\Notice;
 use ThreadSafe\Database\Connection;
 use ThreadSafe\Database\DatabaseSettings;
+use ThreadSafe\Joomla\Steps\RemovePasskeys;
 use ThreadSafe\Joomla\Steps\ReportPasskeys;
 use ThreadSafe\Replace\DomainMapping;
 use ThreadSafe\Tests\Support\JoomlaSite;
@@ -77,6 +78,47 @@ final class JoomlaPasskeyReportTest extends IntegrationTestCase
         self::assertSame('2 passkeys of the passwordless login do not work under "new.example.org"; the password does.', $messages[1]);
         self::assertSame(5, (int) self::scalar($this->db(), 'SELECT COUNT(*) FROM joom_users'), 'nothing changed');
         self::assertSame(10, (int) self::scalar($this->db(), 'SELECT COUNT(*) FROM joom_user_mfa'));
+    }
+
+    public function testThePasskeysOfTheOneAccountNamedAreRemovedInTheCopyAndNothingElse(): void
+    {
+        $this->account(1, 'admin', ['webauthn', 'webauthn', 'totp', 'backupcodes']);
+        $this->account(2, 'editor', ['webauthn', 'backupcodes']);
+        $this->account(3, 'writer', ['webauthn', 'totp', 'backupcodes']);
+        $root = $this->tempDirectory();
+        JoomlaSite::build($root);
+
+        $admin = $this->removePasskeys($root, 'ADMIN'); // the tables of Joomla compare user names without case
+        self::assertSame(2, $admin);
+        self::assertSame(['totp', 'backupcodes'], $this->methods(1), 'the other factors of the account stay');
+        self::assertSame(['webauthn', 'backupcodes'], $this->methods(2), 'other accounts are not touched');
+        self::assertSame(['webauthn', 'totp', 'backupcodes'], $this->methods(3));
+
+        self::assertSame(2, $this->removePasskeys($root, 'editor'), 'the passkey and, with no other factor left, the emergency codes');
+        self::assertSame([], $this->methods(2));
+
+        self::assertSame(0, $this->removePasskeys($root, 'ghost'), 'an unknown account changes nothing');
+        self::assertSame(0, $this->removePasskeys($root, 'admin'), 'nor does one without passkeys');
+        self::assertSame(5, (int) self::scalar($this->db(), 'SELECT COUNT(*) FROM joom_user_mfa'));
+    }
+
+    /** Plans and applies the step for $user and returns what it applied. */
+    private function removePasskeys(string $root, string $user): int
+    {
+        $db = Connection::open(new DatabaseSettings('db', 3306, self::SCRATCH, 'root', getenv('DB_ROOT_PASSWORD') ?: 'prestashop', 'joom_'));
+        $context = JoomlaSite::context($root, [new DomainMapping('old.example.org', 'new.example.org')], connection: $db, options: ['mfaReset' => $user]);
+        $step = new RemovePasskeys();
+
+        return $step->apply($context, $step->plan($context))->applied;
+    }
+
+    /** @return list<string> the methods of the account, in the order they were written */
+    private function methods(int $id): array
+    {
+        $statement = $this->db()->query("SELECT method FROM joom_user_mfa WHERE user_id = $id ORDER BY id");
+        self::assertNotFalse($statement);
+
+        return array_values(array_map(strval(...), $statement->fetchAll(PDO::FETCH_COLUMN)));
     }
 
     /** @param list<string> $methods */

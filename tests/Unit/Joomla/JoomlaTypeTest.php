@@ -87,15 +87,16 @@ final class JoomlaTypeTest extends TestCase
     {
         $ids = array_map(static fn (Step $step): string => $step->id(), (new JoomlaType())->steps());
 
-        self::assertSame(['read-source-state', 'ensure-skeleton', 'write-configuration', 'replace-content-domains', 'rewrite-htaccess', 'block-search-engines', 'discard-caches', 'report-passkeys', 'self-test'], $ids);
+        self::assertSame(['read-source-state', 'ensure-skeleton', 'write-configuration', 'replace-content-domains', 'rewrite-htaccess', 'block-search-engines', 'discard-caches', 'report-passkeys', 'remove-passkeys', 'self-test'], $ids);
     }
 
     public function testTheMigrationOptionsAndSettingsOfTheBasePathAndTheMode(): void
     {
         $type = new JoomlaType();
 
-        self::assertSame(['path', 'mode'], array_map(static fn (OptionSpec $option): string => $option->name, $type->options()));
+        self::assertSame(['path', 'mode', 'mfa-reset'], array_map(static fn (OptionSpec $option): string => $option->name, $type->options()));
         self::assertSame(['path' => '/sub/', 'mode' => 'dev'], $type->settings(Input::parse(['--path=/sub/', '--mode=dev'], $type->options())));
         self::assertSame([], $type->settings(Input::parse([], $type->options())));
+        self::assertSame(['mfaReset' => 'admin'], $type->settings(Input::parse(['--mfa-reset=admin'], $type->options())));
     }
 }

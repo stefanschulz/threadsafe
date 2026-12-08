@@ -18,6 +18,7 @@ use ThreadSafe\Migration\RequestBuilder as BaseRequestBuilder;
  *
  *   path   string   new base path, e.g. "/sub/" (the directory of the domain the site lives in); default: unchanged
  *   mode   string   production (default) or dev: a development or staging copy that sends no mail and keeps search engines out
+ *   mfaReset string  the user name of an account whose passkeys (second factor) are removed in the copy (docs/PHASE18.md 3.3)
  *
  * The database values that are not given come from `configuration.php`. The old domain cannot be read from the installation (Joomla
  * stores its own address nowhere as one value): it is given with `--from`, and a restore proposes one from its manifest.
@@ -45,14 +46,16 @@ final class RequestBuilder extends BaseRequestBuilder
 
     protected function extraKeys(): array
     {
-        return ['path', 'mode'];
+        return ['path', 'mode', 'mfaReset'];
     }
 
     protected function extraArguments(array $settings, string $root): array
     {
         $mode = Mode::tryFrom($this->string($settings, 'mode') ?? 'production') ?? throw new InvalidArgumentException('The mode must be "production" or "dev".');
 
-        return ['physicalUri' => $this->string($settings, 'path'), 'mode' => $mode];
+        $reset = trim($this->string($settings, 'mfaReset') ?? '');
+
+        return ['physicalUri' => $this->string($settings, 'path'), 'mode' => $mode, 'options' => $reset === '' ? [] : ['mfaReset' => $reset]];
     }
 
     protected function configuredDatabase(string $root): ?DatabaseSettings

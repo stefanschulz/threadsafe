@@ -37,7 +37,10 @@ final class ReportPasskeys implements Step
             return $plan;
         }
         $db = State::connection($context);
-        foreach (PasskeyReport::notices(self::records($db), self::passwordless($db), $change[0], $change[1]) as $notice) {
+        // the account whose passkeys the next step removes is that step's to report
+        $reset = RemovePasskeys::user($context);
+        $records = array_values(array_filter(self::records($db), static fn (array $record): bool => $reset === null || mb_strtolower($record['user']) !== mb_strtolower($reset)));
+        foreach (PasskeyReport::notices($records, self::passwordless($db), $change[0], $change[1]) as $notice) {
             $plan->notice($notice);
         }
 

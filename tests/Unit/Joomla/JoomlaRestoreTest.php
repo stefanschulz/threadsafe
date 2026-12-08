@@ -54,7 +54,7 @@ final class JoomlaRestoreTest extends TestCase
 
         $fields = (new JoomlaRestore())->fields($manifest);
 
-        self::assertSame(['from', 'to', 'path', 'mode'], array_map(static fn ($field): string => $field->name, $fields));
+        self::assertSame(['from', 'to', 'path', 'mode', 'mfaReset'], array_map(static fn ($field): string => $field->name, $fields));
         self::assertSame(['production', 'dev'], $fields[3]->choices);
         self::assertSame('www.example.org', $fields[0]->default);
         self::assertStringContainsString('www.example.org (40), cdn.example.net (3)', $fields[0]->help);
@@ -70,6 +70,8 @@ final class JoomlaRestoreTest extends TestCase
         self::assertSame(['to' => 'new.example'], $restore->restoreSettings(['from' => '', 'to' => 'new.example']));
         self::assertSame(['to' => 'new.example', 'mode' => 'dev'], $restore->restoreSettings(['to' => 'new.example', 'mode' => 'dev']));
         self::assertSame([], $restore->restoreSettings(['mode' => 'production']), 'production is the default and needs no setting');
+        self::assertSame(['mfaReset' => 'admin'], $restore->restoreSettings(['mfaReset' => ' admin ']), 'the field is offered always and counts on its own');
+        self::assertSame([], $restore->restoreSettings(['mfaReset' => '']));
     }
 
     /**

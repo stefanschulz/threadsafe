@@ -38,11 +38,12 @@ final class JoomlaSite
     /**
      * The context of a run: the request, the state `ReadJoomlaState` would have found, and the connection.
      *
-     * @param list<DomainMapping> $domains
+     * @param list<DomainMapping>   $domains
+     * @param array<string, mixed> $options what only the type knows (`mfaReset`)
      */
-    public static function context(string $root, array $domains = [], ?DatabaseSettings $database = null, ?string $path = null, ?Connection $connection = null, ?string $serverPath = null, bool $selfTest = true, ?string $selfTestUrl = null, Mode $mode = Mode::Production): Context
+    public static function context(string $root, array $domains = [], ?DatabaseSettings $database = null, ?string $path = null, ?Connection $connection = null, ?string $serverPath = null, bool $selfTest = true, ?string $selfTestUrl = null, Mode $mode = Mode::Production, array $options = []): Context
     {
-        $request = new MigrationRequest($root, $domains, $database, $path, mode: $mode, serverPath: $serverPath, selfTest: $selfTest, selfTestUrl: $selfTestUrl);
+        $request = new MigrationRequest($root, $domains, $database, $path, mode: $mode, serverPath: $serverPath, selfTest: $selfTest, selfTestUrl: $selfTestUrl, options: $options);
         $config = JoomlaConfigFile::fromPath($root . '/configuration.php');
         $configured = $config->database();
         $source = new SourceState(

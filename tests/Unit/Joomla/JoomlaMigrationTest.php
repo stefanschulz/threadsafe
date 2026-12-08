@@ -78,6 +78,14 @@ final class JoomlaMigrationTest extends TestCase
         (new RequestBuilder())->build(['root' => $this->root(), 'to' => 'new.example.org']);
     }
 
+    public function testTheAccountWhosePasskeysAreRemovedIsAnOptionOfTheType(): void
+    {
+        $root = $this->root();
+
+        self::assertSame(['mfaReset' => 'admin'], (new RequestBuilder())->build(['root' => $root, 'mfaReset' => ' admin '])->options);
+        self::assertSame([], (new RequestBuilder())->build(['root' => $root])->options);
+    }
+
     public function testTheModeIsProductionOrDev(): void
     {
         $root = $this->root();

@@ -33,6 +33,7 @@ final class JoomlaRestore implements Restorable
             new Field('to', 'New domain', Field::TEXT, '', help: 'The domain the restored site is reached under, e.g. www.example.org. Empty: the domain stays and only the host-bound settings are adapted (the old address stays in the links, the settings and the redirects of the site).', proposeHost: true),
             new Field('path', 'Base path', Field::TEXT, '', help: 'Where in the domain the site lives, e.g. /sub/; empty keeps it as it is. Sets RewriteBase in .htaccess.'),
             new Field('mode', 'Mode', Field::CHOICE, 'production', ['production', 'dev'], help: 'dev makes a development or staging copy: the site sends no mail, and robots.txt, the robots meta tag and a header keep search engines out.'),
+            new Field('mfaReset', 'Remove the passkeys of', Field::TEXT, '', help: 'The user name of your account, if it uses a passkey as a second factor: a passkey works only on the host it was registered on, so on another domain it cannot be used. Its passkeys are removed in the restored copy (not in the backup); its password and its other factors stay. Empty: nothing is removed. Other accounts are handled in Joomla afterwards (Users: Manage, the account, Multi-factor Authentication).'),
         ];
     }
 
@@ -46,6 +47,9 @@ final class JoomlaRestore implements Restorable
         }
         if (($values['mode'] ?? '') === 'dev') {
             $settings['mode'] = 'dev';
+        }
+        if (trim($values['mfaReset'] ?? '') !== '') {
+            $settings['mfaReset'] = trim($values['mfaReset']);
         }
         // an old domain without a new one would be refused as an error of the request; it is only a proposal, so it is left out
         if (!isset($settings['to'])) {

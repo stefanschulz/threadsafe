@@ -16,6 +16,7 @@ use ThreadSafe\Joomla\Steps\BlockSearchEngines;
 use ThreadSafe\Joomla\Steps\DiscardCaches;
 use ThreadSafe\Joomla\Steps\EnsureSkeleton;
 use ThreadSafe\Joomla\Steps\ReadJoomlaState;
+use ThreadSafe\Joomla\Steps\RemovePasskeys;
 use ThreadSafe\Joomla\Steps\ReportPasskeys;
 use ThreadSafe\Joomla\Steps\RewriteHtaccess;
 use ThreadSafe\Joomla\Steps\SelfTest;
@@ -50,6 +51,7 @@ final class JoomlaType implements WebsiteType, Backupable, Restorable
         return [
             new OptionSpec('path', 'New base path of the site, e.g. /sub/ (default: unchanged)', takesValue: true, valueName: 'PATH'),
             new OptionSpec('mode', 'production (default) or dev: the copy sends no mail and keeps search engines out', takesValue: true, valueName: 'MODE'),
+            new OptionSpec('mfa-reset', 'Remove the passkeys (second factor) of this account in the copy; they do not work on another host', takesValue: true, valueName: 'USER'),
         ];
     }
 
@@ -60,6 +62,10 @@ final class JoomlaType implements WebsiteType, Backupable, Restorable
             if ($input->has($option)) {
                 $settings[$option] = $input->value($option);
             }
+        }
+
+        if ($input->has('mfa-reset')) {
+            $settings['mfaReset'] = $input->value('mfa-reset');
         }
 
         return $settings;
@@ -81,6 +87,7 @@ final class JoomlaType implements WebsiteType, Backupable, Restorable
             new BlockSearchEngines(),
             new DiscardCaches(),
             new ReportPasskeys(),
+            new RemovePasskeys(),
             new SelfTest(),
         ];
     }

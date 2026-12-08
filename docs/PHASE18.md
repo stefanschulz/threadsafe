@@ -1,6 +1,6 @@
 # Phase 18 - Passkeys as a second factor after a Joomla restore
 
-Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work package 1 (the report) is built.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
+Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work packages 1 (the report) and 2 (the removal) are built.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
 
 ## 1. Goal and why now
 
@@ -50,7 +50,7 @@ The restore runs with access to the files and the database of the copy, so remov
 |---|---|---|
 | 0 | Spikes (section 6) | findings in section 8; the plan corrected |
 | 1 | The step that reads `#__user_mfa` after the import and makes the finding (3.2); the host comparison (3.1) | **done** (section 8): unit tests of the report; an integration test on a scratch database with the tables of the stack's Joomla 6 |
-| 2 | The field `mfaReset` and the step that removes the passkeys of one account (3.3); the option of the commands | tests: removed only in the copy, only `webauthn`, only that account; unknown name a warning |
+| 2 | The field `mfaReset` and the step that removes the passkeys of one account (3.3); the option of the commands | **done** (section 8): removed only in the copy, only `webauthn` (and the emergency codes when nothing else is left), only that account; unknown name a warning |
 | 3 | The wizard: the box on the last page, the field before the start | the wizard tests |
 | 4 | The Docker proof: a Joomla 6 with accounts that have passkey records (one also TOTP, one only emergency codes), restored onto another host by the command and by the wizard, the report checked, one account reset and logged in with its password and TOTP; all three database servers | a group of `run.sh` |
 | 5 | Documentation: `JOOMLA.md` (restore, limits, when something goes wrong), `RESTORE.md`, `CHANGELOG.md`, `AGENTS.md` | the user guide |
@@ -110,3 +110,14 @@ As built: `ThreadSafe\Joomla\PasskeyReport` holds the rules as plain functions (
 - That the `secret` of `configuration.php` stays was already held by `WriteConfigurationTest` (the five changed values and nothing else); no new test.
 
 Tests: `tests/Unit/Joomla/PasskeyReportTest.php` (5 tests), `JoomlaTypeTest` (the order of the steps), `tests/Integration/JoomlaPasskeyReportTest.php` (group `joomla`: a scratch database with the structure and the extensions of the stack's Joomla 6 and five accounts; the same host says nothing, another host names three accounts and two passwordless passkeys, nothing is changed), green on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8.
+
+### Work package 2: the removal (2026-12-08)
+
+As built: the setting `mfaReset` (a user name) comes from the field *Remove the passkeys of* of the wizard (`JoomlaRestore::fields()`, the last field, always offered, empty by default; `restoreSettings()` trims it) and from the option `--mfa-reset=USER` of `threadsafe restore` and `migrate joomla` (`JoomlaType::options()`); `RequestBuilder` puts it into `MigrationRequest::$options`. The step `Steps\RemovePasskeys` (id `remove-passkeys`, after `report-passkeys`) finds the account by its user name as the database compares it (Joomla's tables ignore case), plans one deletion of its `webauthn` records and, when the account has no other record but its emergency codes, a second one of those; apply deletes them in the restored database and writes a note to the journal (account, how many). It works on any host: the field does not depend on the host change (decision 2).
+
+- An unknown user name or an account without passkeys is a warning of the plan; nothing is deleted and the run goes on.
+- The notice says how the account logs in afterwards: with the password and its other factors, or with the password alone (and, in a group that must use a second factor, Joomla asks to set one up after the login).
+- `ReportPasskeys` leaves out the account that `RemovePasskeys` handles, so the report does not warn about passkeys that are about to go.
+- Other factors count as Joomla counts them in `MfaTable`: any record that is not a passkey or the emergency codes, switched on or not. A factor whose plugin is switched off therefore keeps the emergency codes, although the report (which counts only what is switched on) calls the account one with "only emergency codes"; both follow Joomla.
+
+Tests: `tests/Unit/Joomla/RemovePasskeysTest.php` (5 tests: nothing asked without a name, the passkeys go and the other factors stay, the emergency codes go when nothing else is left, unknown name and an account without passkeys, the report leaves the account out), `JoomlaRestoreTest`, `JoomlaTypeTest` and `JoomlaMigrationTest` (field, option, setting); `JoomlaPasskeyReportTest` deletes in a real database (only that account, a name in other case, a second run changes nothing), green on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8. `JoomlaSite::context()` of the tests takes `options`.
