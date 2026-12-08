@@ -1,6 +1,6 @@
 # Phase 18 - Passkeys as a second factor after a Joomla restore
 
-Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work packages 1 (the report), 2 (the removal) and 3 (the wizard) are built.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
+Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work packages 1 (the report), 2 (the removal), 3 (the wizard) and 4 (the Docker proof) are built.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
 
 ## 1. Goal and why now
 
@@ -52,7 +52,7 @@ The restore runs with access to the files and the database of the copy, so remov
 | 1 | The step that reads `#__user_mfa` after the import and makes the finding (3.2); the host comparison (3.1) | **done** (section 8): unit tests of the report; an integration test on a scratch database with the tables of the stack's Joomla 6 |
 | 2 | The field `mfaReset` and the step that removes the passkeys of one account (3.3); the option of the commands | **done** (section 8): removed only in the copy, only `webauthn` (and the emergency codes when nothing else is left), only that account; unknown name a warning |
 | 3 | The wizard: the box on the last page, the field before the start | **done** (section 8): the wizard tests |
-| 4 | The Docker proof: a Joomla 6 with accounts that have passkey records (one also TOTP, one only emergency codes), restored onto another host by the command and by the wizard, the report checked, one account reset and logged in with its password and TOTP; all three database servers | a group of `run.sh` |
+| 4 | The Docker proof: a Joomla 6 with accounts that have passkey records (one also TOTP, one only emergency codes), restored onto another host by the command and by the wizard, the report checked, one account reset and logged in with its password and TOTP; all three database servers | **done** (section 8): the group `joomla-passkeys`, phase 6b of `run.sh` |
 | 5 | Documentation: `JOOMLA.md` (restore, limits, when something goes wrong), `RESTORE.md`, `CHANGELOG.md`, `AGENTS.md` | the user guide |
 | 6 | The owner's field test: a restore of the real site onto another host | report in section 8 |
 
@@ -129,3 +129,18 @@ As built: the field *Remove the passkeys of* is on the page of the settings with
 - The warning of the report now says what to do when the restore is already over: log in with the password and another factor, or restore again with the user name in *Remove the passkeys of* (`--mfa-reset`). A restore cannot be asked again after it ran; the field is meant to be filled before, which the help of the field says.
 
 Tests: `tests/Unit/Web/WizardAdaptationWarningsTest.php` (two more: the login notices go into their own box and not into the warnings, the box escapes and marks the warnings), `PasskeyReportTest` (the new wording). The box on a real done page is part of the Docker proof of work package 4.
+
+### Work package 4: the Docker proof (2026-12-08)
+
+As built: `tests/stack/seed-joomla-passkeys.sh` (idempotent, marker `.threadsafe-passkeys-seeded`) runs `seed-joomla-passkeys-inside.php` inside the container of the seeded Joomla 6 and gives it two Super Users with a throw-away password: **pk-totp** (a passkey and TOTP with a known key) and **pk-codes** (a passkey and only the emergency codes that come with it), and one passkey of the passwordless login. `tests/Integration/JoomlaPasskeyStackTest.php` (group `joomla-passkeys`, phase 6b of `run.sh`, after phase 6 because it wipes the target too) backs the site up and restores it twice:
+
+- **by the command** with `--mfa-reset=pk-totp`: the output reports one account (pk-codes, only emergency codes; the named account is left out), the removal and the passkey of the passwordless login; in the copy only the passkey of pk-totp is gone; pk-totp is asked for its second factor after the password, and with a TOTP code made by `oathtool` it is logged in; pk-codes is asked for its second factor too and is not logged in;
+- **through the wizard** with *Remove the passkeys of* = pk-codes: the done page has the box *Before you log in* with the report (pk-totp: also TOTP and emergency codes), the removal and the passwordless line, and the warning stands nowhere else on the page; in the copy pk-codes has no record left (no other factor, so its emergency codes went too) and logs in with its password alone.
+
+What the proof found (none changes the code):
+
+1. **A passkey belongs to the host name, not to the port.** The stack serves the source and the target on `localhost` with two ports, so a restore from one to the other is no change of host and, rightly, reports nothing (3.1). The proof restores onto the name `copy.example` (the target's Apache answers any name, and Joomla with an empty `live_site` too).
+2. **A passkey record without a credential source is skipped by Joomla**, as one with no options: the account is not asked for it. The seed saves the passkeys the way the WebAuthn plugin does after a registration, through its `CredentialRepository` with a `PublicKeyCredentialSource` whose key is random bytes (it never signs anything); then the account is asked for it, and the captive page is drawn. The records are saved with the administrator application of Joomla made (not executed) and the table taken from the MVC factory of `com_users` (a `new MfaTable()` has no user factory).
+3. Until the second factor is given, Joomla answers every request of the administrator with a redirect (307) to its captive page; the test reads the form of the TOTP record there (`record_id`) and posts the code.
+
+Tests: the groups `joomla-passkeys` and `joomla` together (11 tests, with the passkey accounts in the seeded Joomla 6, so the restores of phase 6 carry them too) green on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8; `composer check` green. `seed-joomla-passkeys-inside.php` needs Joomla's classes and is left out of PHPStan (`phpstan.neon.dist`), as the oracle of the PrestaShop container is.

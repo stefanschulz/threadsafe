@@ -11,6 +11,8 @@ parameters:
         - tests/fixtures
         # runs inside the PrestaShop container (needs PrestaShop's classes)
         - tests/stack/oracle
+        # runs inside the Joomla container (needs Joomla's classes)
+        - tests/stack/seed-joomla-passkeys-inside.php
     # tools/ holds throw-away phase 0 scripts (syntax-checked by `composer lint`, not analysed).
     tmpDir: .cache/phpstan
     ignoreErrors:

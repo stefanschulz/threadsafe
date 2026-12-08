@@ -35,6 +35,10 @@
 #      profiles; the backups are restored into the target by one command on another domain, by one command into a sub-directory (the
 #      .htaccess follows, the web service API answers there), and through the threadsafe-restore.php wizard under 5 s / 64 MB; the restored sites
 #      serve, their content points to the new domain and to nothing of the old one, and their configuration fits the host. It wipes the target.
+#  8b. phase 6b: passkeys as a second factor (group "joomla-passkeys", docs/PHASE18.md 4): seed-joomla-passkeys.sh gives the seeded Joomla 6 two accounts
+#      with passkey records saved through Joomla itself (one also with TOTP, one with only emergency codes); the site is restored onto another host
+#      name by the command and through the wizard, the report and the box "Before you log in" name the accounts, the passkeys of one account are
+#      removed and it logs in on the copy (with its password and a TOTP code from oathtool, or with its password alone). It wipes the target.
 #
 #   9. phase seven: the installer and the update (group "fresh", the service `fresh`: Apache and PHP 8.4 with nothing on it, limits of 5 s / 64 MB; no database):
 #      the releases are built by tools/build-release.php, threadsafe-install.php installs one through the browser interface (both layouts), the update
@@ -73,7 +77,7 @@ phpunit() {
 }
 
 log "Integration tests, phase 1: baseline, steps, migration of the clone"
-phpunit --exclude-group after-migration --exclude-group dev-migration --exclude-group backup-roundtrip --exclude-group disaster-prepare --exclude-group disaster-restore --exclude-group cross-server --exclude-group restore-variant --exclude-group web-ui --exclude-group trigger --exclude-group encryption --exclude-group backup-tool --exclude-group agent --exclude-group joomla --exclude-group fresh --exclude-group wordpress --exclude-group wordpress-disaster-prepare --exclude-group wordpress-disaster-restore --exclude-group wordpress-plugins "$@"
+phpunit --exclude-group after-migration --exclude-group dev-migration --exclude-group backup-roundtrip --exclude-group disaster-prepare --exclude-group disaster-restore --exclude-group cross-server --exclude-group restore-variant --exclude-group web-ui --exclude-group trigger --exclude-group encryption --exclude-group backup-tool --exclude-group agent --exclude-group joomla --exclude-group joomla-passkeys --exclude-group fresh --exclude-group wordpress --exclude-group wordpress-disaster-prepare --exclude-group wordpress-disaster-restore --exclude-group wordpress-plugins "$@"
 
 "$STACK_DIR/oracle.sh" target
 
@@ -140,6 +144,10 @@ phpunit --group disaster-restore "$@"
 log "Integration tests, phase 6: Joomla 5 and 6 (backup, restore on another domain, into a sub-directory, through the wizard under 5 s / 64 MB)"
 "$STACK_DIR/seed-joomla.sh"
 phpunit --group joomla "$@"
+
+log "Integration tests, phase 6b: passkeys as a second factor after a Joomla restore onto another host (the report, the box of the wizard, the removal, the login)"
+"$STACK_DIR/seed-joomla-passkeys.sh"
+phpunit --group joomla-passkeys "$@"
 
 log "Integration tests, phase 7: the installer and the update on a host with nothing on it (Apache, 5 s / 64 MB)"
 dc up -d fresh >/dev/null
