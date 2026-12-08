@@ -1,6 +1,6 @@
 # Phase 18 - Passkeys as a second factor after a Joomla restore
 
-Status: **planned (2026-12-08, asked for by the owner); nothing is built, no spike has run.** The decisions of section 7.2 are open.
+Status: **planned (2026-12-08, asked for by the owner); nothing is built, no spike has run.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
 
 ## 1. Goal and why now
 
@@ -75,13 +75,13 @@ The stack's Joomla 6 (`joomla6`, or a site of its own as in phase 17) gets accou
 - The removal is for the restoring administrator's own account; other accounts are handled in Joomla afterwards.
 - Joomla first; it is the case that was met.
 
-### 7.2 Open (my recommendation first)
+### 7.2 Gone through with the owner (2026-12-08): every decision follows the recommendation, (a)
 
-1. **What the removal takes out:** (a) only the `webauthn` records of the account (recommended: what is dead goes, a working TOTP stays); (b) every factor of the account.
-2. **When the field is offered:** (a) always, its help saying that it matters only on another host (recommended: simple, and the administrator knows best); (b) only when the host changes.
-3. **The passwordless login (6, question 4):** (a) one line in the report, nothing removed (recommended); (b) nothing.
-4. **WordPress and PrestaShop:** (a) not in this phase; written down as a limit (recommended: WordPress has no passkeys of its own, they come from plugins that store them differently, and no real case is known); (b) the same report for the known WordPress plugins.
-5. **Release:** (a) with the next minor after 1.4.0, `1.5.0` (recommended); (b) together with 1.4.0, which waits for the field test of phase 17.
+1. **What the removal takes out:** **decided (a):** only the `webauthn` records of the account (recommended: what is dead goes, a working TOTP stays); (b) every factor of the account.
+2. **When the field is offered:** **decided (a):** always, its help saying that it matters only on another host (recommended: simple, and the administrator knows best); (b) only when the host changes.
+3. **The passwordless login (6, question 4):** **decided (a):** one line in the report, nothing removed (recommended); (b) nothing.
+4. **WordPress and PrestaShop:** **decided (a):** not in this phase; written down as a limit (recommended: WordPress has no passkeys of its own, they come from plugins that store them differently, and no real case is known); (b) the same report for the known WordPress plugins.
+5. **Release:** **decided (a):** with the next minor after 1.4.0, `1.5.0` (recommended); (b) together with 1.4.0, which waits for the field test of phase 17.
 
 ## 8. Findings
 
