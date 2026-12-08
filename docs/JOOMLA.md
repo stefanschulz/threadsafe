@@ -62,6 +62,7 @@ Fields of the restore, beyond the usual (target directory, database):
 | `--path` / "Base path" | where in the domain the site lives, e.g. `/sub/`; empty keeps it. Sets `RewriteBase` in `.htaccess` |
 | `--mode` / "Mode" | `production` (default) or `dev`, section 6 |
 | `--db-driver` | `auto` (default), `pdo` or `mysqli`: which PHP interface the **site** will use (section 7) |
+| `--mfa-reset=USER` / "Remove the passkeys of" | the user name of **your** administrator account: its passkeys (second factor) are removed in the restored copy, because they do not work on another host (section 5.1). Empty: nothing is removed |
 
 **What is adapted**, in this order (the list is the same for `migrate joomla` on a copy you made yourself; every change goes into the report and the journal):
 
@@ -72,9 +73,24 @@ Fields of the restore, beyond the usual (target directory, database):
 5. `rewrite-htaccess`: only when a base path is given (`--path`): `RewriteBase`, and the three root-anchored conditions of the API (`/api/`) so that the API also works in a sub-directory. A site without an `.htaccess` (Joomla needs none while its search-engine friendly addresses are off) is left without one.
 6. `block-search-engines`: only in dev mode (section 6).
 7. `discard-caches`: the files of the caches, the sessions and the update cache.
-8. `self-test`: asks the new site for its front page and `/administrator/` (both must answer `200`) unless you switch it off or the host cannot reach itself; `--self-test-url` names the address to ask when the restored site is not reachable under its new name yet.
+8. `report-passkeys`: only on another host: names the accounts that use a passkey as their second factor (section 5.1). Changes nothing.
+9. `remove-passkeys`: only with `--mfa-reset`: removes the passkeys of that one account in the copy (section 5.1).
+10. `self-test`: asks the new site for its front page and `/administrator/` (both must answer `200`) unless you switch it off or the host cannot reach itself; `--self-test-url` names the address to ask when the restored site is not reachable under its new name yet.
 
 The result is a site that opens in a browser and in whose administration you can log in with the old accounts. The restore does not touch the old site, the old database or the old domain's DNS.
+
+### 5.1 Passkeys after a move
+
+Joomla lets an account use a **passkey** (*Multi-factor Authentication → Passkey*) as its second factor. A passkey belongs to the host name it was registered on (`www.example.org`, not the port), so on any other name it cannot work, and no restore can change that. An account whose only second factor is a passkey cannot log in to a copy on another host, even with the right password.
+
+On a restore onto another host name, ThreadSafe therefore reads the records of the second factors in the copy (never their secrets) and says, as a warning, which accounts use a passkey and what else each has: TOTP, a code by email, a YubiKey, or only the emergency codes. The wizard shows this on its last page in the box **Before you log in**; the command prints it with the step `report-passkeys`. A restore on the same host says nothing about passkeys (and removes them only if you name an account).
+
+To get into the copy, either:
+
+- log in with your password and **another factor** of your account (an authenticator app, the emergency codes), or
+- name **your own user name** before the restore: the field *Remove the passkeys of* of the wizard, or `--mfa-reset=USER` of `threadsafe restore` and `threadsafe migrate joomla`. Only the passkeys of that one account are removed, and only in the copy; its other factors stay. If the account has no other factor left, its emergency codes go too (as Joomla does itself), and the account logs in with its password; if one of its groups must use a second factor, Joomla asks to set one up right after the login. Then register a new passkey for the new host under *Edit Account → Multi-factor Authentication*.
+
+The other accounts keep their passkeys: each person logs in with another factor or asks an administrator, who can remove the passkey of an account in *Users → Manage → (the user) → Multi-factor Authentication*. The passkeys of the **passwordless login** (the plugin *System - WebAuthn Passwordless Login*) do not work on the new host either; the restore counts them in one line, and those accounts log in with their password.
 
 ## 6. Dev mode: a live site as a development copy
 
@@ -105,6 +121,7 @@ If the restored site shows a database error that the credentials do not explain,
 - **A Joomla site on a host that cannot run ThreadSafe** (no second website, no cron) is backed up by the component `com_threadsafeconnector` and a ThreadSafe elsewhere: [CONNECTOR.md](CONNECTOR.md) section 2. It needs PHP 8.4 on the site.
 - **Restoring over an existing installation** is not possible (the same for every type): the target directory and database must be empty.
 - The self-test checks that the front page and `/administrator/` answer; it does not log in.
+- **Passkeys do not move to another host** (section 5.1): the restore reports them and removes those of one account on request, not of every account.
 - The restore does not move scheduled tasks of the host (the cron jobs that call Joomla's task scheduler or CLI) or the settings of the web server (PHP version, rewrite rules outside `.htaccess`, `Header` and `php_value` limits); a site that needs a certain PHP version needs it on the new host as well.
 
 ## 9. When something goes wrong
@@ -124,8 +141,11 @@ If the restored site shows a database error that the credentials do not explain,
 | The pages work but every link except the front page gives `404` | `mod_rewrite` or `AllowOverride All` is missing on the new host (the `.htaccess` of Joomla needs them), or *Search Engine Friendly URLs → Use URL Rewriting* is on without it. |
 | `Access forbidden` on `threadsafe-restore.php` during a restore through the browser | The `.htaccess` of a site with Admin Tools refuses every direct request for a PHP file. The wizard lets itself through until it is deleted ([RESTORE.md](RESTORE.md) section 8). |
 | `Access forbidden` (HTTP 403) on `threadsafe-backup.php` of a site with Admin Tools | The same rule, on the site that is backed up: the tool cannot let itself through there (it does not change the `.htaccess` of a site it only reads). In *Admin Tools → Web Application Firewall → .htaccess Maker* add `threadsafe-backup.php` to "Allow direct access to these files", save and apply, and take the entry out again when the backup is done (field test, 2026-11-05). |
+| `N account(s) use a passkey as a second factor; passkeys do not work under "..."` (warning) | The copy is on another host name (section 5.1). Log in with your password and another factor; if your account has none, restore again with your user name in *Remove the passkeys of* (`--mfa-reset`). |
+| `There is no account "..."; no passkeys were removed.` (warning) | The name in *Remove the passkeys of* is not a user name of the site (the e-mail address or the full name do not count). Nothing was removed; the rest of the restore is done. |
+| `The account "..." has no passkey as a second factor; nothing was removed.` (warning) | That account can log in as before; check that you named your own. |
 | `X-Robots-Tag` is missing on a dev copy | The host has no `mod_headers`; `robots.txt` and the meta tag are there anyway. |
 
 ## 10. Proof
 
-The Docker stack has a Joomla 5.4 and a Joomla 6 (`tests/stack/seed-joomla.sh`, a seed with articles, menus, a foreign domain, an e-mail address and four-byte characters). `tests/stack/matrix.sh` runs seven tests on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8: the backup of both sites; the restore by one command of both onto another domain, compared table by table with the source; the restore into a sub-directory with the rewritten rules; the restore through the `threadsafe-restore.php` wizard in requests of 5 seconds and 64 MB; and a dev copy, checked in the answers of a real Apache. What has not been tried: a site of the real world with many extensions (the field test, [PHASE6.md](PHASE6.md) section 4.3).
+The Docker stack has a Joomla 5.4 and a Joomla 6 (`tests/stack/seed-joomla.sh`, a seed with articles, menus, a foreign domain, an e-mail address and four-byte characters). `tests/stack/matrix.sh` runs seven tests on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8: the backup of both sites; the restore by one command of both onto another domain, compared table by table with the source; the restore into a sub-directory with the rewritten rules; the restore through the `threadsafe-restore.php` wizard in requests of 5 seconds and 64 MB; and a dev copy, checked in the answers of a real Apache. Phase 6b (`tests/stack/seed-joomla-passkeys.sh`, [PHASE18.md](PHASE18.md)) gives the Joomla 6 accounts with passkeys as their second factor, restores it onto another host name by the command and through the wizard, checks the report and the box, and logs in to the copy with the account whose passkeys were removed (password and TOTP, or password alone). What has not been tried: a site of the real world with many extensions (the field test, [PHASE6.md](PHASE6.md) section 4.3).

@@ -321,9 +321,14 @@ php bin/threadsafe migrate joomla --root=/var/www/site --from=www.example.org --
   prefix), `ensure-skeleton` (makes `tmp`, `cache`, `administrator/cache`, `administrator/logs` with their `index.html` where they are
   missing), `write-configuration` (the database, `dbtype`, `log_path`, `tmp_path`, `live_site`; nothing else of the file changes),
   `replace-content-domains` (the generic replacement, in every text column except the sessions, the update cache and the big tables of
-  the search index), `rewrite-htaccess`, `discard-caches` (the files of the caches, the sessions, the update cache) and `self-test`
+  the search index), `rewrite-htaccess`, `discard-caches` (the files of the caches, the sessions, the update cache), `report-passkeys`, `remove-passkeys` and `self-test`
   (the front page and `/administrator/` answer; the generator tag, if the site has one, says Joomla). With `--mode=dev` the step
   `block-search-engines` runs as well (below).
+- **Passkeys** (`report-passkeys`, `remove-passkeys`): a passkey belongs to the host name it was registered on, so on another host name the
+  run names the accounts whose second factor is a passkey and what else each has to log in with (it reads the method and the account of
+  each record, never the secrets). **`--mfa-reset=USER`** removes the passkeys of that one account in the copy (and its emergency codes when
+  no other factor is left), so that it logs in with its password and its other factors. An unknown name or an account without passkeys is a
+  warning; on the same host nothing is reported (a name given there is still honoured). See [JOOMLA.md](JOOMLA.md) section 5.1.
 - **`live_site`**: a stale value makes the front page redirect, so it follows the move, and it is **cleared** if it names a host that is
   not part of the move. **`dbtype`**: `mysqli` or `pdomysql` - the one that `--db-driver` names (`pdo` or `mysqli`), else whichever this PHP has.
   The PHP of a command line is not always the PHP of the web server (the Docker target of the tests has `pdo_mysql` and no `mysqli` in the

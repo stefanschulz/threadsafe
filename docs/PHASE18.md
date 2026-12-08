@@ -1,6 +1,6 @@
 # Phase 18 - Passkeys as a second factor after a Joomla restore
 
-Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work packages 1 (the report), 2 (the removal), 3 (the wizard) and 4 (the Docker proof) are built.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
+Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work packages 1 (the report), 2 (the removal), 3 (the wizard), 4 (the Docker proof) and 5 (the documentation) are built; the owner's field test (6) is open.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
 
 ## 1. Goal and why now
 
@@ -53,7 +53,7 @@ The restore runs with access to the files and the database of the copy, so remov
 | 2 | The field `mfaReset` and the step that removes the passkeys of one account (3.3); the option of the commands | **done** (section 8): removed only in the copy, only `webauthn` (and the emergency codes when nothing else is left), only that account; unknown name a warning |
 | 3 | The wizard: the box on the last page, the field before the start | **done** (section 8): the wizard tests |
 | 4 | The Docker proof: a Joomla 6 with accounts that have passkey records (one also TOTP, one only emergency codes), restored onto another host by the command and by the wizard, the report checked, one account reset and logged in with its password and TOTP; all three database servers | **done** (section 8): the group `joomla-passkeys`, phase 6b of `run.sh` |
-| 5 | Documentation: `JOOMLA.md` (restore, limits, when something goes wrong), `RESTORE.md`, `CHANGELOG.md`, `AGENTS.md` | the user guide |
+| 5 | Documentation: `JOOMLA.md` (restore, limits, when something goes wrong), `RESTORE.md`, `CHANGELOG.md`, `AGENTS.md` | **done** (section 8): `JOOMLA.md` section 5.1 |
 | 6 | The owner's field test: a restore of the real site onto another host | report in section 8 |
 
 ## 5. Infrastructure for local development and tests (Docker)
@@ -144,3 +144,9 @@ What the proof found (none changes the code):
 3. Until the second factor is given, Joomla answers every request of the administrator with a redirect (307) to its captive page; the test reads the form of the TOTP record there (`record_id`) and posts the code.
 
 Tests: the groups `joomla-passkeys` and `joomla` together (11 tests, with the passkey accounts in the seeded Joomla 6, so the restores of phase 6 carry them too) green on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8; `composer check` green. `seed-joomla-passkeys-inside.php` needs Joomla's classes and is left out of PHPStan (`phpstan.neon.dist`), as the oracle of the PrestaShop container is.
+
+### Work package 5: the documentation (2026-12-08)
+
+As built: [JOOMLA.md](JOOMLA.md) has a section 5.1 *Passkeys after a move* (why a passkey dies on another host name, what the report says and where, the two ways in, what happens to the other accounts and to the passwordless login), the option and field in the table of section 5, the two steps in the list of what is adapted, a limit in section 8, three messages in section 9 and phase 6b in section 10. [MIGRATE.md](MIGRATE.md) section 13 names the steps and `--mfa-reset`; [RESTORE.md](RESTORE.md) section 3 names the field and the box *Before you log in*; `CHANGELOG.md` has the entry under *Unreleased*, next to the Joomla component of phase 17 (release 1.4.0 waits for its field test; this phase is meant for 1.5.0, decision 5, so the notes are split when 1.4.0 is made, unless the two go out together).
+
+- The plan said that a restore on the same host "changes and reports nothing about passkeys". It reports nothing; a name given in *Remove the passkeys of* is still honoured there, which the documentation says.

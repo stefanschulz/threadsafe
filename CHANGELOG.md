@@ -8,6 +8,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ### Added
 
+- **Passkeys after a Joomla restore onto another host** (phase 18): a passkey belongs to the host name it was registered on and cannot work on another one, so an account whose second factor is a passkey could not log in to the copy. The restore now names those accounts and what else each has to log in with (the wizard in a box *Before you log in* on its last page), and removes the passkeys of one account in the copy on request: the field *Remove the passkeys of* of the wizard, `--mfa-reset=USER` of `threadsafe restore` and `migrate joomla`. Its other factors stay. A restore on the same host reports nothing. Proven in Docker on three database servers. See [docs/JOOMLA.md](docs/JOOMLA.md) section 5.1.
 - **A Joomla component for the connector** (phase 17): `threadsafe-connector-joomla-X.Y.Z.zip` installs in the extension manager of Joomla 5.4 and 6 (PHP 8.4 or newer; an older PHP is refused at the install), pairs the agent on its page *Components > ThreadSafe Connector* and keeps the workspace in `tmp/`. The component closes the tool next to its door with a `.htaccess`. Proven in Docker on three database servers; not yet tried on a real site. See [docs/CONNECTOR.md](docs/CONNECTOR.md).
 
 ## [1.3.0] - 2026-11-24
