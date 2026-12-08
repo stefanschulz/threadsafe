@@ -1,6 +1,6 @@
 # Phase 18 - Passkeys as a second factor after a Joomla restore
 
-Status: **planned (2026-12-08, asked for by the owner); nothing is built, no spike has run.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
+Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8), nothing is built yet.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
 
 ## 1. Goal and why now
 
@@ -38,7 +38,7 @@ An account whose only factors are passkeys (emergency codes aside) is named as o
 
 A field of the restore, `mfaReset` ("Remove the passkeys of this account", a user name, empty by default), in the wizard and as an option of `threadsafe restore` and `migrate joomla`. It is the restoring administrator's own account, as the owner said; the other accounts are left alone and are handled in Joomla afterwards. The step deletes the `webauthn` records of that one account in the **restored** database, never in the backup or the original. A user name that does not exist, or an account without passkeys, is a warning, not an error: the restore goes on.
 
-Whether the emergency codes of the account stay when no other factor is left, and what Joomla does then (asks to set up a factor again if the group is forced to use one, `forceMFAUserGroups`), is a question for the spike (section 6).
+When no other factor of the account is left, the step also deletes its emergency codes (`backupcodes`), as Joomla itself does when the second-to-last factor is removed (section 8, finding 1); the account then logs in with its password, and an account in a group that must use a second factor is asked to set one up after the password.
 
 ### 3.4 Security
 
@@ -58,7 +58,7 @@ The restore runs with access to the files and the database of the copy, so remov
 
 ## 5. Infrastructure for local development and tests (Docker)
 
-The stack's Joomla 6 (`joomla6`, or a site of its own as in phase 17) gets accounts with multi-factor records. A real passkey cannot be registered without a browser and an authenticator; the records are made by the spike's way (section 6, question 2).
+The stack's Joomla 6 (`joomla6`, or a site of its own as in phase 17) gets accounts with multi-factor records. A real passkey cannot be registered without a browser and an authenticator, and need not be: the records are saved through Joomla's own `MfaTable` by a small script inside the Joomla container, which encrypts them with the site's secret (section 8, finding 2).
 
 ## 6. Spikes (work package 0)
 
@@ -85,4 +85,17 @@ The stack's Joomla 6 (`joomla6`, or a site of its own as in phase 17) gets accou
 
 ## 8. Findings
 
-None yet.
+### Work package 0: the spikes (2026-12-08, Joomla 6.2.0 on PHP 8.4 and Joomla 5.4.10 on PHP 8.3, the stack's `joomlaconnector6` and `joomlaconnector5`)
+
+The code of the multi-factor login is the same in both versions (`MultiFactorAuthenticationHandler`, `MfaTable`, `Helper\Mfa`); what follows holds for both.
+
+1. **The records (question 1).** `#__user_mfa` has `id`, `user_id`, `title`, `method`, `default`, `options` (mediumtext, `###AES128###...`: encrypted with the `secret` of `configuration.php`), `created_on`, `last_used`, `tries`, `last_try`. The emergency codes are **one record per account**, method `backupcodes`; `MfaTable` makes it by itself when the first other factor of an account is saved, and when the second-to-last record is deleted through Joomla (the last being the emergency codes), it deletes the emergency codes too.
+   - `Helper\Mfa::getUserMfaRecords()` **drops every record whose options cannot be decrypted or are empty**, and **an account whose only record is the emergency codes counts as one without any factor**. Such an account logs in with the password alone (tried: the `webauthn` record deleted with SQL, the `backupcodes` record left, the login went straight to the control panel).
+   - An account in a group that must use a second factor (`forceMFAUserGroups` of `com_users`) and has no factor left is sent to the page that sets one up after the password (`com_users.mandatory_mfa_setup`); it is logged in, so it can set up a new factor there. Read in the code, not tried.
+   - Consequence for the design: the step of 3.3 deletes the `webauthn` records of the account and then, like `MfaTable`, the `backupcodes` record **if no other factor is left** (otherwise old emergency codes would be taken over by the next factor the account sets up). The report of 3.2 counts only records of active methods; an account with only emergency codes is not one that "uses" a second factor.
+   - The `secret` of `configuration.php` must stay as it is: with another secret every record becomes unreadable and Joomla silently drops the second factor of every account. `WriteConfiguration` keeps it (it is among the values that stay byte for byte); a test of work package 1 holds it there.
+2. **A passkey record for the tests (question 2).** A record written with plain SQL and options `{}` is **not** listed and not asked for (it cannot be decrypted, see 1). A record saved through Joomla's own `MfaTable` (a small PHP script run inside the Joomla container: `includes/framework.php`, the namespace of `com_users` registered with `JLoader`, `HTTP_HOST` and `SCRIPT_NAME` set) is encrypted with the site's secret, gets its emergency codes, is listed as *Passkey* and is asked for at the login (the captive page appeared and said "Passkeys is only available on HTTPS"). It need not be a working passkey: the restore reads only `method` and `user_id`. So work package 4 makes its records this way, no browser needed; a TOTP record with a known key the same way lets the stack test log in with the second factor (`oathtool`, as in phase 11).
+3. **The host (question 3).** Joomla stores its own address nowhere (`live_site` is usually empty); the old domain `from` is the most frequent host in the content (`JoomlaRestore::sourceDomain()`), and the new one `to` is what the restoring person gives (the wizard proposes the host it is served at). The steps see both as `MigrationRequest::$domains` (`from` → `to`) for the wizard, `restore` and `migrate joomla` alike. With `to` left empty the request is a restore in place (`$domains === []`): the person said the domain stays, and the report says nothing about passkeys then. So 3.1 stands: the host changes when `$domains` is not empty and the host of `to` differs from that of `from` (a port or path alone does not count). A copy that is put on another host with `to` left empty is a mistake that breaks more than passkeys; the field of 3.3 is offered anyway (decision 2).
+4. **The passwordless login (question 4).** `#__webauthn_credentials` (`id`, `user_id`, `label`, `credential`) keeps as `user_id` not the id of the account but a **user handle**, an HMAC-SHA-256 of the id with a key derived from the site's secret (`CredentialRepository::getHandleFromUserId()`). The restore could compute it, but it does not need to: decision 3 is one line, so the report counts the rows ("3 passkeys of the passwordless login do not work under the new host; the password does") and names no accounts.
+
+What changes in the plan: 3.2 counts only active methods (emergency codes alone are no factor); 3.3 also removes the emergency codes when no other factor is left; work package 4 makes its records with Joomla's `MfaTable` inside the container instead of a browser; work package 1 holds that `secret` stays.
