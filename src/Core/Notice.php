@@ -9,6 +9,12 @@ namespace ThreadSafe\Core;
  */
 final readonly class Notice
 {
+    /**
+     * The target of a notice about logging in to the restored site (a factor of the login that does not work on the new host, what was done
+     * about it): the restore wizard shows these in a box of their own on its last page, whatever their level, instead of with the warnings.
+     */
+    public const string LOGIN = 'login';
+
     public function __construct(
         public NoticeLevel $level,
         public string $message,

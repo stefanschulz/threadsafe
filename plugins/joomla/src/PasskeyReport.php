@@ -105,12 +105,12 @@ final class PasskeyReport
                 }
             }
             $notices[] = Notice::warning(sprintf(
-                '%s a passkey as a second factor; passkeys do not work under "%s" (they belong to "%s"). %s Log in with your password and another factor, or have the passkeys of your account removed.',
+                '%s a passkey as a second factor; passkeys do not work under "%s" (they belong to "%s"). %s Log in with your password and another factor; or restore again with your user name in "Remove the passkeys of" (--mfa-reset on the command line), and your passkeys are removed in the copy.',
                 count($accounts) === 1 ? '1 account uses' : count($accounts) . ' accounts use',
                 $to,
                 $from,
                 implode(' ', $lines),
-            ), 'passkeys');
+            ), Notice::LOGIN);
         }
         if ($passwordless > 0) {
             $notices[] = Notice::info(sprintf(
@@ -118,7 +118,7 @@ final class PasskeyReport
                 $passwordless === 1 ? '1 passkey' : "$passwordless passkeys",
                 $passwordless === 1 ? 'does' : 'do',
                 $to,
-            ), 'passkeys');
+            ), Notice::LOGIN);
         }
 
         return $notices;

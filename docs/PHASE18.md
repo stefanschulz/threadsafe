@@ -1,6 +1,6 @@
 # Phase 18 - Passkeys as a second factor after a Joomla restore
 
-Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work packages 1 (the report) and 2 (the removal) are built.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
+Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work packages 1 (the report), 2 (the removal) and 3 (the wizard) are built.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
 
 ## 1. Goal and why now
 
@@ -51,7 +51,7 @@ The restore runs with access to the files and the database of the copy, so remov
 | 0 | Spikes (section 6) | findings in section 8; the plan corrected |
 | 1 | The step that reads `#__user_mfa` after the import and makes the finding (3.2); the host comparison (3.1) | **done** (section 8): unit tests of the report; an integration test on a scratch database with the tables of the stack's Joomla 6 |
 | 2 | The field `mfaReset` and the step that removes the passkeys of one account (3.3); the option of the commands | **done** (section 8): removed only in the copy, only `webauthn` (and the emergency codes when nothing else is left), only that account; unknown name a warning |
-| 3 | The wizard: the box on the last page, the field before the start | the wizard tests |
+| 3 | The wizard: the box on the last page, the field before the start | **done** (section 8): the wizard tests |
 | 4 | The Docker proof: a Joomla 6 with accounts that have passkey records (one also TOTP, one only emergency codes), restored onto another host by the command and by the wizard, the report checked, one account reset and logged in with its password and TOTP; all three database servers | a group of `run.sh` |
 | 5 | Documentation: `JOOMLA.md` (restore, limits, when something goes wrong), `RESTORE.md`, `CHANGELOG.md`, `AGENTS.md` | the user guide |
 | 6 | The owner's field test: a restore of the real site onto another host | report in section 8 |
@@ -121,3 +121,11 @@ As built: the setting `mfaReset` (a user name) comes from the field *Remove the 
 - Other factors count as Joomla counts them in `MfaTable`: any record that is not a passkey or the emergency codes, switched on or not. A factor whose plugin is switched off therefore keeps the emergency codes, although the report (which counts only what is switched on) calls the account one with "only emergency codes"; both follow Joomla.
 
 Tests: `tests/Unit/Joomla/RemovePasskeysTest.php` (5 tests: nothing asked without a name, the passkeys go and the other factors stay, the emergency codes go when nothing else is left, unknown name and an account without passkeys, the report leaves the account out), `JoomlaRestoreTest`, `JoomlaTypeTest` and `JoomlaMigrationTest` (field, option, setting); `JoomlaPasskeyReportTest` deletes in a real database (only that account, a name in other case, a second run changes nothing), green on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8. `JoomlaSite::context()` of the tests takes `options`.
+
+### Work package 3: the wizard (2026-12-08)
+
+As built: the field *Remove the passkeys of* is on the page of the settings with the other fields of the type since work package 2 (the wizard draws what `JoomlaRestore::fields()` gives). New is the box **Before you log in** on the last page, above "Please read". So that the wizard, which is core, learns nothing about Joomla, a notice says by its target that it is about logging in to the restored site: `Notice::LOGIN` (`'login'`). The steps `ReportPasskeys` and `RemovePasskeys` give that target to all their notices (before: `passkeys` and `mfaReset`); `Wizard::loginNotices()` collects these notices of every level from the report of the adaptation (each once), `Wizard::loginBox()` draws them (warnings in the colour of `fail`), and `adaptationWarnings()` leaves them out of the list of warnings. The command line prints them as before, with the other notices of the step.
+
+- The warning of the report now says what to do when the restore is already over: log in with the password and another factor, or restore again with the user name in *Remove the passkeys of* (`--mfa-reset`). A restore cannot be asked again after it ran; the field is meant to be filled before, which the help of the field says.
+
+Tests: `tests/Unit/Web/WizardAdaptationWarningsTest.php` (two more: the login notices go into their own box and not into the warnings, the box escapes and marks the warnings), `PasskeyReportTest` (the new wording). The box on a real done page is part of the Docker proof of work package 4.

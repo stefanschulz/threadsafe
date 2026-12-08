@@ -43,11 +43,11 @@ final class RemovePasskeys implements Step
         $db = State::connection($context);
         $found = self::find($db, $user);
         if ($found === null) {
-            return $plan->notice(Notice::warning("There is no account \"$user\"; no passkeys were removed.", 'mfaReset'));
+            return $plan->notice(Notice::warning("There is no account \"$user\"; no passkeys were removed.", Notice::LOGIN));
         }
         [$id, $name, $passkeys, $others, $codes] = $found;
         if ($passkeys === 0) {
-            return $plan->notice(Notice::warning("The account \"$name\" has no passkey as a second factor; nothing was removed.", 'mfaReset'));
+            return $plan->notice(Notice::warning("The account \"$name\" has no passkey as a second factor; nothing was removed.", Notice::LOGIN));
         }
         $table = 'table ' . $db->table('user_mfa');
         $plan->add(Change::delete($table, "the passkeys of the account \"$name\" (id $id)", count: $passkeys));
@@ -56,7 +56,7 @@ final class RemovePasskeys implements Step
         }
         $plan->notice(Notice::info($others > 0
             ? "\"$name\" logs in with the password and the other factors of the account."
-            : "\"$name\" logs in with the password alone; if a group of the account must use a second factor, Joomla asks to set one up after the login.", 'mfaReset'));
+            : "\"$name\" logs in with the password alone; if a group of the account must use a second factor, Joomla asks to set one up after the login.", Notice::LOGIN));
 
         return $plan;
     }

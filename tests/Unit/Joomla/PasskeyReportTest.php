@@ -52,7 +52,7 @@ final class PasskeyReportTest extends TestCase
         self::assertSame(
             '2 accounts use a passkey as a second factor; passkeys do not work under "new.example.org" (they belong to "old.example.org"). '
             . '"admin": also a code by email, TOTP and emergency codes. "editor": only emergency codes; this account cannot log in without them. '
-            . 'Log in with your password and another factor, or have the passkeys of your account removed.',
+            . 'Log in with your password and another factor; or restore again with your user name in "Remove the passkeys of" (--mfa-reset on the command line), and your passkeys are removed in the copy.',
             $notices[0]->message,
         );
     }

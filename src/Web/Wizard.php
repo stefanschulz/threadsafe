@@ -9,6 +9,7 @@ use Throwable;
 use ThreadSafe\Backup\BackupName;
 use ThreadSafe\Backup\Manifest;
 use ThreadSafe\Backup\ManifestException;
+use ThreadSafe\Core\Notice;
 use ThreadSafe\Database\Connection;
 use ThreadSafe\Database\ConnectionFailed;
 use ThreadSafe\Database\DatabaseError;
@@ -824,6 +825,7 @@ final class Wizard
         $body = '<p class="ok"><strong>The backup is restored.</strong></p><div class="box">'
             . (int) ($result['files'] ?? 0) . ' files and ' . (int) ($result['directories'] ?? 0) . ' directories (' . Html::e(SpaceCheck::format((int) ($result['bytes'] ?? 0))) . ')'
             . ((int) ($result['statements'] ?? 0) > 0 ? ', ' . (int) $result['statements'] . ' SQL statements' : '') . ' into <code>' . Html::e((string) ($result['root'] ?? '')) . '</code></div>'
+            . self::loginBox(self::loginNotices((array) ($result['report'] ?? [])))
             . ($warnings !== '' ? '<p>Please read:</p><ul>' . $warnings . '</ul>' : '')
             . ($steps !== '' ? '<details><summary>What the adaptation did</summary><table>' . $steps . '</table></details>' : '')
             . '<h3>Remove the tool</h3><p><strong>Do this now.</strong> This tool can unpack a backup into this directory for anyone who has the key. It deletes <code>' . Html::e($this->script) . '</code>, the key file and its own state (the journal, the run).</p>'
@@ -849,7 +851,7 @@ final class Wizard
             $notices = [...(array) ($step['plan']['notices'] ?? []), ...(array) ($step['result']['notices'] ?? [])];
             foreach ($notices as $notice) {
                 $notice = (array) $notice;
-                if (($notice['level'] ?? '') !== 'warning') {
+                if (($notice['level'] ?? '') !== 'warning' || ($notice['target'] ?? '') === Notice::LOGIN) {
                     continue;
                 }
                 $target = (string) ($notice['target'] ?? '');
@@ -864,6 +866,48 @@ final class Wizard
         }
 
         return $lines;
+    }
+
+    /**
+     * The notices about logging in to the restored site ({@see Notice::LOGIN}), of every level, in the order of the steps; each once.
+     *
+     * @param array<string, mixed> $report the report of the adaptation (`Report::toArray()`)
+     *
+     * @return list<array{level: string, message: string}>
+     */
+    public static function loginNotices(array $report): array
+    {
+        $found = [];
+        foreach ((array) ($report['steps'] ?? []) as $step) {
+            $step = (array) $step;
+            foreach ([...(array) ($step['plan']['notices'] ?? []), ...(array) ($step['result']['notices'] ?? [])] as $notice) {
+                $notice = (array) $notice;
+                if (($notice['target'] ?? '') === Notice::LOGIN) {
+                    $message = (string) ($notice['message'] ?? '');
+                    $found[$message] = ['level' => (string) ($notice['level'] ?? 'info'), 'message' => $message];
+                }
+            }
+        }
+
+        return array_values($found);
+    }
+
+    /**
+     * The box "Before you log in" of the done page, or nothing.
+     *
+     * @param list<array{level: string, message: string}> $notices
+     */
+    public static function loginBox(array $notices): string
+    {
+        if ($notices === []) {
+            return '';
+        }
+        $items = '';
+        foreach ($notices as $notice) {
+            $items .= '<li' . ($notice['level'] === 'warning' ? ' class="fail"' : '') . '>' . Html::e($notice['message']) . '</li>';
+        }
+
+        return '<div class="box" id="login"><h3>Before you log in</h3><ul>' . $items . '</ul></div>';
     }
 
     /**

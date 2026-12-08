@@ -58,4 +58,33 @@ final class WizardAdaptationWarningsTest extends TestCase
     {
         self::assertSame([], Wizard::adaptationWarnings([]));
     }
+
+    public function testTheNoticesAboutTheLoginGoIntoTheirOwnBoxNotIntoTheWarnings(): void
+    {
+        $report = self::report(
+            [
+                ['level' => 'warning', 'message' => '1 account uses a passkey as a second factor.', 'target' => 'login'],
+                ['level' => 'info', 'message' => '2 passkeys of the passwordless login do not work.', 'target' => 'login'],
+                ['level' => 'warning', 'message' => 'A value kept the old domain.', 'target' => 'joom_content.introtext'],
+            ],
+            [['level' => 'warning', 'message' => '1 account uses a passkey as a second factor.', 'target' => 'login']],
+        );
+
+        self::assertSame(['Replace the old domain in database content: joom_content.introtext: A value kept the old domain.'], Wizard::adaptationWarnings($report));
+        self::assertSame([
+            ['level' => 'warning', 'message' => '1 account uses a passkey as a second factor.'],
+            ['level' => 'info', 'message' => '2 passkeys of the passwordless login do not work.'],
+        ], Wizard::loginNotices($report), 'every level, each once');
+    }
+
+    public function testTheLoginBoxEscapesAndMarksTheWarnings(): void
+    {
+        self::assertSame('', Wizard::loginBox([]), 'no notice, no box');
+
+        $box = Wizard::loginBox([['level' => 'warning', 'message' => '"<admin>": only emergency codes'], ['level' => 'info', 'message' => 'the password does']]);
+
+        self::assertStringContainsString('<h3>Before you log in</h3>', $box);
+        self::assertStringContainsString('<li class="fail">&quot;&lt;admin&gt;&quot;: only emergency codes</li>', $box);
+        self::assertStringContainsString('<li>the password does</li>', $box);
+    }
 }
