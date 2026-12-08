@@ -16,6 +16,7 @@ use ThreadSafe\Joomla\Steps\BlockSearchEngines;
 use ThreadSafe\Joomla\Steps\DiscardCaches;
 use ThreadSafe\Joomla\Steps\EnsureSkeleton;
 use ThreadSafe\Joomla\Steps\ReadJoomlaState;
+use ThreadSafe\Joomla\Steps\ReportPasskeys;
 use ThreadSafe\Joomla\Steps\RewriteHtaccess;
 use ThreadSafe\Joomla\Steps\SelfTest;
 use ThreadSafe\Joomla\Steps\WriteConfiguration;
@@ -79,6 +80,7 @@ final class JoomlaType implements WebsiteType, Backupable, Restorable
             new RewriteHtaccess(),
             new BlockSearchEngines(),
             new DiscardCaches(),
+            new ReportPasskeys(),
             new SelfTest(),
         ];
     }

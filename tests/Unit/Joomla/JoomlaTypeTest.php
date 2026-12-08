@@ -87,7 +87,7 @@ final class JoomlaTypeTest extends TestCase
     {
         $ids = array_map(static fn (Step $step): string => $step->id(), (new JoomlaType())->steps());
 
-        self::assertSame(['read-source-state', 'ensure-skeleton', 'write-configuration', 'replace-content-domains', 'rewrite-htaccess', 'block-search-engines', 'discard-caches', 'self-test'], $ids);
+        self::assertSame(['read-source-state', 'ensure-skeleton', 'write-configuration', 'replace-content-domains', 'rewrite-htaccess', 'block-search-engines', 'discard-caches', 'report-passkeys', 'self-test'], $ids);
     }
 
     public function testTheMigrationOptionsAndSettingsOfTheBasePathAndTheMode(): void

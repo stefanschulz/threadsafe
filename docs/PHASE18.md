@@ -1,6 +1,6 @@
 # Phase 18 - Passkeys as a second factor after a Joomla restore
 
-Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8), nothing is built yet.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
+Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work package 1 (the report) is built.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
 
 ## 1. Goal and why now
 
@@ -49,7 +49,7 @@ The restore runs with access to the files and the database of the copy, so remov
 | # | Package | Result |
 |---|---|---|
 | 0 | Spikes (section 6) | findings in section 8; the plan corrected |
-| 1 | The step that reads `#__user_mfa` after the import and makes the finding (3.2); the host comparison (3.1) | unit tests with a scratch database; integration test against the stack's Joomla with records made by the spike's way |
+| 1 | The step that reads `#__user_mfa` after the import and makes the finding (3.2); the host comparison (3.1) | **done** (section 8): unit tests of the report; an integration test on a scratch database with the tables of the stack's Joomla 6 |
 | 2 | The field `mfaReset` and the step that removes the passkeys of one account (3.3); the option of the commands | tests: removed only in the copy, only `webauthn`, only that account; unknown name a warning |
 | 3 | The wizard: the box on the last page, the field before the start | the wizard tests |
 | 4 | The Docker proof: a Joomla 6 with accounts that have passkey records (one also TOTP, one only emergency codes), restored onto another host by the command and by the wizard, the report checked, one account reset and logged in with its password and TOTP; all three database servers | a group of `run.sh` |
@@ -99,3 +99,14 @@ The code of the multi-factor login is the same in both versions (`MultiFactorAut
 4. **The passwordless login (question 4).** `#__webauthn_credentials` (`id`, `user_id`, `label`, `credential`) keeps as `user_id` not the id of the account but a **user handle**, an HMAC-SHA-256 of the id with a key derived from the site's secret (`CredentialRepository::getHandleFromUserId()`). The restore could compute it, but it does not need to: decision 3 is one line, so the report counts the rows ("3 passkeys of the passwordless login do not work under the new host; the password does") and names no accounts.
 
 What changes in the plan: 3.2 counts only active methods (emergency codes alone are no factor); 3.3 also removes the emergency codes when no other factor is left; work package 4 makes its records with Joomla's `MfaTable` inside the container instead of a browser; work package 1 holds that `secret` stays.
+
+### Work package 1: the report (2026-12-08)
+
+As built: `ThreadSafe\Joomla\PasskeyReport` holds the rules as plain functions (the host comparison of 3.1, the accounts and their other methods, the wording of the notices), and the step `Steps\ReportPasskeys` (id `report-passkeys`, after `discard-caches`, before `self-test`) reads the data and puts the notices into its plan. It changes nothing, so its notices are in the report of a dry run as well; they reach the report of the command and the steps of the last page of the wizard as every notice does (the box of its own is work package 3).
+
+- The host changes when the request has a mapping and the host names of `from` and `to` differ; a port alone does not count, a `www.` does. Without a mapping the step does not touch the database.
+- The query joins `#__user_mfa` with `#__users` and takes only `username` and `method`, and only records whose method is switched on (a plugin of the group `multifactorauth` that is enabled) or the emergency codes; `options` is never read. An account without a passkey is not named; one whose other factor is switched off counts as "only emergency codes".
+- One warning names every account with a passkey ("also TOTP and emergency codes", "only emergency codes; this account cannot log in without them", "no other factor; this account cannot log in"); one info line counts the passkeys of the passwordless login (`#__webauthn_credentials`). A table that is missing counts as empty.
+- That the `secret` of `configuration.php` stays was already held by `WriteConfigurationTest` (the five changed values and nothing else); no new test.
+
+Tests: `tests/Unit/Joomla/PasskeyReportTest.php` (5 tests), `JoomlaTypeTest` (the order of the steps), `tests/Integration/JoomlaPasskeyReportTest.php` (group `joomla`: a scratch database with the structure and the extensions of the stack's Joomla 6 and five accounts; the same host says nothing, another host names three accounts and two passwordless passkeys, nothing is changed), green on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8.
