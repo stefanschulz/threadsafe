@@ -13,7 +13,7 @@ use ThreadSafe\Core\Version;
  * Builds the ZIP of a satellite of the connector: the files of `satellites/<kind>/<directory>/` with the version stamped into the main file, and the backup
  * tool `threadsafe-backup.php` of the same version next to them (docs/PHASE13.md 9.12, docs/PHASE15.md 4). Two kinds exist:
  *
- * - `wordpress`: `threadsafe-connector-X.Y.Z.zip`, which WordPress unpacks into `wp-content/plugins/threadsafe-connector/`; the version stands in the header
+ * - `wordpress`: `threadsafe-connector-wordpress-X.Y.Z.zip`, which WordPress unpacks into `wp-content/plugins/threadsafe-connector/`; the version stands in the header
  *   of the plugin (`* Version:`).
  * - `prestashop`: `threadsafe-connector-prestashop-X.Y.Z.zip`, which the module manager of PrestaShop unpacks into `modules/threadsafeconnector/`; the
  *   version stands in the constructor of the module (`$this->version = '...';`).
@@ -35,7 +35,7 @@ final class ConnectorBuilder
      * the pattern of the line that holds the version (the groups around the version stay as they are) and the start of the name of the package.
      */
     private const array KINDS = [
-        'wordpress' => ['directory' => 'threadsafe-connector', 'main' => 'threadsafe-connector.php', 'version' => '/^( \* Version:\h+)\S+()/m', 'package' => 'threadsafe-connector-'],
+        'wordpress' => ['directory' => 'threadsafe-connector', 'main' => 'threadsafe-connector.php', 'version' => '/^( \* Version:\h+)\S+()/m', 'package' => 'threadsafe-connector-wordpress-'],
         'prestashop' => ['directory' => 'threadsafeconnector', 'main' => 'threadsafeconnector.php', 'version' => '/(\$this->version = \')[^\']+(\';)/', 'package' => 'threadsafe-connector-prestashop-'],
         'joomla' => ['directory' => 'com_threadsafeconnector', 'main' => 'com_threadsafeconnector.xml', 'version' => '~(<version>)[^<]+(</version>)~', 'package' => 'threadsafe-connector-joomla-', 'top' => '', 'tool' => 'site/'],
     ];
@@ -69,7 +69,7 @@ final class ConnectorBuilder
         $this->source = rtrim(str_replace('\\', '/', $root), '/') . '/satellites/' . $kind . '/' . $this->directory;
     }
 
-    /** `threadsafe-connector-1.1.0.zip` (WordPress) or `threadsafe-connector-prestashop-1.1.0.zip` */
+    /** `threadsafe-connector-wordpress-1.1.0.zip` (WordPress) or `threadsafe-connector-prestashop-1.1.0.zip` */
     public static function packageName(string $version, string $kind = 'wordpress'): string
     {
         return (self::KINDS[$kind]['package'] ?? throw new RuntimeException("There is no satellite of the kind \"$kind\".")) . $version . '.zip';

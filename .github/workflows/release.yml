@@ -60,7 +60,7 @@ jobs:
             dist/release/threadsafe-install.php
             dist/release/threadsafe-restore.php
             dist/release/threadsafe-backup.php
-            dist/release/threadsafe-connector-*.zip
+            dist/release/threadsafe-connector-wordpress-*.zip
             dist/release/threadsafe-connector-prestashop-*.zip
             dist/release/threadsafe-connector-joomla-*.zip
             dist/release/SHA256SUMS
@@ -118,7 +118,7 @@ jobs:
             release/dist/release/threadsafe-install.php \
             release/dist/release/threadsafe-restore.php \
             release/dist/release/threadsafe-backup.php \
-            release/dist/release/threadsafe-connector-"$VERSION".zip \
+            release/dist/release/threadsafe-connector-wordpress-"$VERSION".zip \
             release/dist/release/threadsafe-connector-prestashop-"$VERSION".zip \
             release/dist/release/threadsafe-connector-joomla-"$VERSION".zip \
             release/dist/release/SHA256SUMS \

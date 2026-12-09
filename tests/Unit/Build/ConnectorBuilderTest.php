@@ -97,6 +97,13 @@ final class ConnectorBuilderTest extends TestCase
         ConnectorBuilder::stampVersion("<?php\n/** no version here */\n", '1.0.0');
     }
 
+    public function testEveryKindOfConnectorHasAZipNameThatSaysWhichOneItIs(): void
+    {
+        self::assertSame('threadsafe-connector-wordpress-1.4.0.zip', ConnectorBuilder::packageName('1.4.0'));
+        self::assertSame('threadsafe-connector-prestashop-1.4.0.zip', ConnectorBuilder::packageName('1.4.0', 'prestashop'));
+        self::assertSame('threadsafe-connector-joomla-1.4.0.zip', ConnectorBuilder::packageName('1.4.0', 'joomla'));
+    }
+
     public function testThePackageOfTheModuleHoldsItsFilesAndTheToolUnderTheDirectoryOfPrestaShop(): void
     {
         $name = ConnectorBuilder::packageName('1.3.0', 'prestashop');

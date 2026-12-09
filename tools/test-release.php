@@ -57,7 +57,7 @@ $remove = static function (string $path) use (&$remove): void {
 };
 $php = escapeshellarg(PHP_BINARY);
 $package = "threadsafe-$version.zip";
-$connector = "threadsafe-connector-$version.zip";
+$connector = "threadsafe-connector-wordpress-$version.zip";
 $module = "threadsafe-connector-prestashop-$version.zip";
 $component = "threadsafe-connector-joomla-$version.zip";
 
@@ -202,7 +202,7 @@ if ($archives !== [] && $haveUnzip) {
     $check('the archive holds the site and none of the tool', str_contains($listing, 'files/index.php') && !str_contains($listing, 'threadsafe-backup'), trim(substr($listing, 0, 200)));
 }
 
-// ---------------------------------------------------------------------------------------------------- threadsafe-connector-X.Y.Z.zip (the WordPress plugin)
+// ---------------------------------------------------------------------------------------------------- threadsafe-connector-wordpress-X.Y.Z.zip (the WordPress plugin)
 $plugin = "$work/plugin";
 mkdir($plugin, 0777, true);
 $opened = $haveUnzip && $run('unzip -q -o -d ' . escapeshellarg($plugin) . ' ' . escapeshellarg("$dir/$connector"))[0] === 0;
