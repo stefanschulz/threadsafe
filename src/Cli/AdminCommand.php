@@ -48,7 +48,7 @@ final class AdminCommand implements Command
 
     public function usage(): string
     {
-        return 'admin password [--password-file=FILE] | enable | disable | status | set KEY VALUE | cron-secret [--show | --remove] | two-factor [status | --disable] | passkey [list | remove NAME | remove-all]';
+        return 'admin password [--password-file=FILE] | enable | disable | status | set KEY VALUE | cron-secret [--show | --remove] | two-factor [status | --disable] | passkey [list | remove NAME | remove [--] ID-START | remove-all]';
     }
 
     public function options(): array
@@ -256,7 +256,7 @@ final class AdminCommand implements Command
 
                     return ExitCode::Ok;
                 case 'remove':
-                    $which = $input->argument(2) ?? throw new UsageError('passkey remove needs the name of the passkey, or the start of its id ("admin passkey list" shows both).');
+                    $which = $input->argument(2) ?? throw new UsageError('passkey remove needs the name of the passkey, or the start of its id ("admin passkey list" shows both; an id that begins with a dash is given after "--", as in "remove -- -ab12cd34").');
                     $found = $this->findPasskey($store->all(), $which);
                     $store->remove($found->credential->id);
                     $audit('passkey.removed', $found->name);

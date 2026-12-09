@@ -370,7 +370,8 @@ final class AdminCommandTest extends TestCase
         self::assertStringContainsString('Removed the passkey "Phone".', $out);
         self::assertSame('passkey.removed', (new AuditLog($this->data . '/audit.log'))->recent(1)[0]['event']);
 
-        [$code] = $this->cli(['passkey', 'remove', substr($ids[1], 0, 8)]);
+        // an id is base64url and may begin with a dash (one in 64): it is given after "--", which is always right
+        [$code] = $this->cli(['passkey', 'remove', '--', substr($ids[1], 0, 8)]);
         self::assertSame(0, $code);
         self::assertSame(['Key'], array_map(static fn ($p): string => $p->name, (new PasskeyStore($this->data . '/passkeys.json'))->all()));
     }
