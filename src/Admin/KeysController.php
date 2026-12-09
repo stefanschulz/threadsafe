@@ -22,6 +22,9 @@ use ThreadSafe\Web\Response;
  * the audit log. Only after the person has ticked that the secret key is stored elsewhere is the public key put into the profile.
  *
  * What the page shows is the key file of `age-keygen`, so the real `age` tool opens a backup with it too.
+ *
+ * A site with an agent has no profile on this server that could hold a public key (the keys are set on the site), so `standalone()` and
+ * `standaloneGenerate()` make a pair that belongs to no profile, for the person to save and to enter the public half on the site.
  */
 final class KeysController
 {
@@ -141,6 +144,52 @@ final class KeysController
         $context->flash('ok', 'The public key is in the profile. New backups of "' . $profile->name . '" are encrypted for it.');
 
         return Response::redirect($context->urls->to("/profiles/$id"));
+    }
+
+    /**
+     * The page for a key pair that belongs to no profile of this server: a site with an agent has its public keys set on the site, so the pair
+     * is made here and only the public half goes there. Nothing is stored, the secret half is shown once (docs/PHASE5.md decision 9).
+     *
+     * @param array<string, string> $params
+     */
+    public function standalone(Context $context, array $params = []): Response
+    {
+        $body = '<p>A site with an agent (the plugin for WordPress, PrestaShop or Joomla, or the tool <code>threadsafe-backup.php</code>) encrypts its backups for <strong>public keys</strong> that you enter on the site. '
+            . 'Whoever holds the matching <strong>secret key</strong> can open the backups - and nobody else, not the site, not this server, not the author of this program. '
+            . 'The format is <a href="https://age-encryption.org/v1">age</a>, so the real <code>age</code> tool opens the files as well.</p>'
+            . '<h2>Make a key pair</h2>'
+            . '<p>The secret key is shown <strong>once</strong>, on the next page, and offered as a file to save on your computer. This server keeps nothing of it. '
+            . 'If it is lost, the backups made for its public key are lost for good.</p>'
+            . View::form($context, '/keys/new', '<button type="submit">Make a key pair</button> <a href="' . Html::e($context->urls->to('/new-remote-profile')) . '">Back to the new site</a>')
+            . '<p class="hint">You may also make the pair on your own computer (<code>age-keygen</code>) and enter only the public key on the site; then the secret key never touches this server.</p>';
+
+        return View::page($context, 'A key pair for a site with an agent', $body, '/profiles');
+    }
+
+    /**
+     * Makes the pair and shows it once: the secret key as the key file of `age-keygen` with the means to keep it, the public key to enter on the site.
+     *
+     * @param array<string, string> $params
+     */
+    public function standaloneGenerate(Context $context, array $params = []): Response
+    {
+        $pair = AgeKeys::generate();
+        $file = AgeKeys::keyFile($pair['secret'], $pair['public'], new DateTimeImmutable('now', new DateTimeZone('UTC')));
+        $this->services->audit->record('keys.generated', $context->user() ?? '-', $context->request->remoteAddress, ['profile' => '-', 'public' => $pair['public']]);
+
+        $body = '<div class="box keypair">'
+            . '<p class="print-only">ThreadSafe key for encrypted backups - keep this sheet safe. It opens the encrypted backups; with the real age tool: <code>age --decrypt -i KEYFILE -o backup.zip backup.zip.age</code></p>'
+            . '<p><strong>This is the only time the secret key is shown.</strong> ThreadSafe does not keep it. Save it now to your computer, somewhere else than this server.</p>'
+            . '<p class="actions"><button type="button" data-save="#secret-key" data-filename="threadsafe-backup-key.txt">Save as a file</button> '
+            . '<button type="button" data-copy="#secret-key" class="secondary">Copy</button> '
+            . '<button type="button" data-print class="secondary">Print</button></p>'
+            . '<h2>Secret key</h2><pre id="secret-key" class="secret"><code>' . Html::e($file) . '</code></pre>'
+            . '<h2>Public key</h2><p>Enter this on the site, in the field for the public keys: <code id="public-key">' . Html::e($pair['public']) . '</code> <button type="button" data-copy="#public-key" class="secondary">Copy</button></p>'
+            . '<p class="hint">The public key is not secret. It is in the file above too (the line <code># public key:</code>).</p>'
+            . '</div>'
+            . '<p><a class="button secondary" href="' . Html::e($context->urls->to('/new-remote-profile')) . '">Back to the new site</a></p>';
+
+        return View::page($context, 'Your new key pair', $body, '/profiles');
     }
 
     private function service(): ProfileService

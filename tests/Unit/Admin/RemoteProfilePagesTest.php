@@ -79,6 +79,7 @@ final class RemoteProfilePagesTest extends TestCase
 
         self::assertSame(200, $page->status);
         self::assertStringContainsString('name="pairing"', $page->body);
+        self::assertStringContainsString('href="/keys"', $page->body, 'the way to a key pair for the site');
         self::assertStringContainsString('name="plain_http"', $page->body);
         self::assertStringContainsString('name="storage"', $page->body);
         self::assertStringContainsString('name="schedule_every"', $page->body);

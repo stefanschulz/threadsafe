@@ -8,7 +8,7 @@ Terms: the **agent** is `threadsafe-backup.php` working in a mode that answers s
 
 - On the site: PHP 8.4 or newer, and for WordPress the plugin and for PrestaShop the module below, or the file `threadsafe-backup.php` of a release ([BACKUP.md](BACKUP.md) section 11).
 - On the central side: ThreadSafe 1.1.0 or newer ([INSTALL.md](../INSTALL.md)), with the web interface or the command line.
-- A key pair for the backups: they are **always encrypted** and the site never holds the secret key ([ENCRYPTION.md](ENCRYPTION.md)). The wizard can make one; keep the secret key somewhere else than on the site.
+- A key pair for the backups: they are **always encrypted** and the site never holds the secret key ([ENCRYPTION.md](ENCRYPTION.md)). The wizard of the tool can make one, and so can the web interface of the central ThreadSafe (*Profiles > New site with an agent > make one here*, the page `/keys`): the secret key is shown once and offered as a file to save on your computer, this server keeps nothing of it, and you enter only the public key on the site. Keep the secret key somewhere else than on the site.
 
 ## 2. Set it up with a plugin or a module
 

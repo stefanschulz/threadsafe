@@ -188,6 +188,8 @@ final class Kernel
         $router->add('GET', '/profiles/{id}/keys', $keys->index(...));
         $router->add('POST', '/profiles/{id}/keys/new', $keys->generate(...));
         $router->add('POST', '/profiles/{id}/keys/use', $keys->use(...));
+        $router->add('GET', '/keys', $keys->standalone(...));
+        $router->add('POST', '/keys/new', $keys->standaloneGenerate(...));
         $router->add('GET', '/profiles/{id}/backups/{name}/download', $download->dialog(...));
         $router->add('POST', '/profiles/{id}/backups/{name}/download', $download->issue(...));
         $router->add('GET', '/download/{hex}/{name}', $download->file(...));

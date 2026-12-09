@@ -165,7 +165,8 @@ final class RemoteProfileController
         $inner .= '<p class="hint required-note">Fields marked <span class="req" aria-hidden="true">*</span><span class="visually-hidden">with a star</span> are required.</p>'
             . '<section class="form-section"><h2>The site</h2>'
             . '<p class="hint">The site is on another machine, and a ThreadSafe agent on it (the tool <code>threadsafe-backup.php</code>, or its plugin) makes the backups. This machine asks the agent to make one, fetches it and keeps it. '
-            . 'What is backed up, the database, what is left out and the keys are set on the site, on the page "The agent" of the tool.</p>'
+            . 'What is backed up, the database, what is left out and the keys are set on the site, on the page "The agent" of the tool. '
+            . 'You need a key pair for the encrypted backups: <a href="' . Html::e($context->urls->to('/keys')) . '">make one here</a> (the secret key is shown once and offered as a file; this server keeps nothing of it), and enter the public key on the site.</p>'
             . ($creating ? View::field('id', 'Id', 'text', $values['id'], ['mark' => '1', 'required' => 'required', 'maxlength' => '40', 'autocapitalize' => 'none', 'spellcheck' => 'false'], 'The same id as on the site: the agent makes its backups under it, and the catalog finds them by it. It cannot be changed later. Empty: the id in the pairing string.')
                 : '<p>Id: <code>' . Html::e($current->id) . '</code></p>')
             . View::field('name', 'Name', 'text', $values['name'], [], 'Shown in the lists; the id if left empty.')

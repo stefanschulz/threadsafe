@@ -128,6 +128,32 @@ final class EncryptionPagesTest extends TestCase
         }
     }
 
+    public function testAKeyPairForASiteWithAnAgentIsShownOnceOffersTheFileAndBelongsToNoProfile(): void
+    {
+        $page = $this->browser->get('/keys');
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('/keys/new', $page->body);
+
+        $made = $this->browser->post('/keys/new');
+
+        self::assertSame(200, $made->status);
+        $pair = $this->pairFrom($made->body);
+        self::assertSame($pair['public'], AgeKeys::publicOf($pair['secret']), 'the public key belongs to the secret key');
+        self::assertStringContainsString('# public key: ' . $pair['public'], $pair['file'], 'the key file is the file of age-keygen');
+        foreach (['data-save="#secret-key"', 'data-filename="threadsafe-backup-key.txt"', 'data-copy="#secret-key"', 'data-print', 'data-copy="#public-key"'] as $means) {
+            self::assertStringContainsString($means, $made->body);
+        }
+        self::assertStringNotContainsString('name="stored"', $made->body, 'there is no profile to put the key into');
+        self::assertStringContainsString('only time', $made->body);
+        self::assertStringContainsString('no-store', (string) $made->header('Cache-Control'));
+        self::assertNull($this->store()->load('blog')->encryption, 'no profile is changed');
+
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($this->fixture->data, RecursiveDirectoryIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            self::assertStringNotContainsString($pair['secret'], (string) file_get_contents($file->getPathname()), 'the secret key is in no file of the data directory: ' . $file->getPathname());
+        }
+    }
+
     public function testThePublicKeyIsUsedOnlyWhenTheSecretKeyIsSaidToBeSafe(): void
     {
         $pair = $this->pairFrom($this->browser->post('/profiles/blog/keys/new')->body);
