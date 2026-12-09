@@ -250,6 +250,30 @@ final class JoomlaConnectorStackTest extends IntegrationTestCase
         self::assertStringContainsString('Can the central ThreadSafe reach the door of the agent?', $admin->get($url)['body']);
     }
 
+    public function testTheHintForARefusedDoorNamesTheSecurityExtensionThatTheSiteHas(): void
+    {
+        $htaccess = self::SITE . '/.htaccess';
+        $before = is_file($htaccess) ? (string) file_get_contents($htaccess) : null;
+        try {
+            $plain = self::admin()->get(self::pageUrl())['body'];
+            self::assertStringContainsString('No security extension was found', $plain, 'a site without one gets the general hint');
+            self::assertStringNotContainsString('HTProtect is installed', $plain);
+
+            file_put_contents($htaccess, ($before ?? '') . "\n# BEGIN HTProtect\n# END HTProtect\n");
+            $page = self::admin()->get(self::pageUrl())['body'];
+            self::assertStringContainsString('HTProtect is installed', $page, 'the name in the .htaccess is found');
+            self::assertStringContainsString('Einzeldateien direkt freigeben', $page);
+            self::assertStringContainsString('components/com_threadsafeconnector/agent.php', $page);
+            self::assertStringNotContainsString('Admin Tools is installed', $page);
+        } finally {
+            if ($before === null) {
+                @unlink($htaccess);
+            } else {
+                file_put_contents($htaccess, $before);
+            }
+        }
+    }
+
     public function testThePageIsNotForAStrangerAndTheWebServerHandsOutNothingButTheDoor(): void
     {
         $stranger = $this->fetchWithoutLogin();

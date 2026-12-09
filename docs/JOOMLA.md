@@ -144,6 +144,7 @@ If the restored site shows a database error that the credentials do not explain,
 | `N account(s) use a passkey as a second factor; passkeys do not work under "..."` (warning) | The copy is on another host name (section 5.1). Log in with your password and another factor; if your account has none, restore again with your user name in *Remove the passkeys of* (`--mfa-reset`). |
 | `There is no account "..."; no passkeys were removed.` (warning) | The name in *Remove the passkeys of* is not a user name of the site (the e-mail address or the full name do not count). Nothing was removed; the rest of the restore is done. |
 | `The account "..." has no passkey as a second factor; nothing was removed.` (warning) | That account can log in as before; check that you named your own. |
+| `profile test` of a site with the connector says "The agent answered HTTP 403 ... Forbidden" | A security extension (HTProtect, Admin Tools) forbids the PHP file it does not know. Release `components/com_threadsafeconnector/agent.php` there, only that file: [CONNECTOR.md](CONNECTOR.md) section 2, "profile test says ... 403". |
 | `X-Robots-Tag` is missing on a dev copy | The host has no `mod_headers`; `robots.txt` and the meta tag are there anyway. |
 
 ## 10. Proof

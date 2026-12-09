@@ -19,6 +19,7 @@ use ThreadSafe\Web\AgentPage;
 use ThreadSafe\Web\AgentPlugin;
 use ThreadSafe\Web\AgentSetup;
 use ThreadSafe\Web\BackupWorkspace;
+use ThreadSafe\Web\DoorHint;
 use ThreadSafe\Web\Request;
 
 function h(string $text): string
@@ -196,19 +197,45 @@ function main_body(AgentPlugin $plugin, BackupWorkspace $workspace, array $agent
 }
 
 /**
+ * The security extensions of the site that are known to refuse PHP files they do not know (HTProtect, Admin Tools), for the hint on a 403: by their
+ * rows in the extensions and by their name in the `.htaccess` of the site. It only reads; whatever cannot be read is as if it were not there.
+ *
+ * @return list<string>
+ */
+function security_extensions(): array
+{
+    $elements = [];
+    try {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+        $query = $db->getQuery(true)
+            ->select($db->quoteName('element'))
+            ->from($db->quoteName('#__extensions'))
+            ->where('(' . $db->quoteName('element') . ' LIKE ' . $db->quote('%htprotect%') . ' OR ' . $db->quoteName('element') . ' LIKE ' . $db->quote('%admintools%') . ')');
+        $elements = array_map('strval', (array) $db->setQuery($query)->loadColumn());
+    } catch (\Throwable) {
+        // the hint is the worse for it, nothing else
+    }
+    $file = rtrim(JPATH_ROOT, '/\\') . '/.htaccess';
+    $htaccess = is_file($file) && is_readable($file) ? (string) file_get_contents($file, false, null, 0, DoorHint::HTACCESS_LIMIT) : '';
+
+    return DoorHint::found($elements, $htaccess);
+}
+
+/**
  * The test whether the door of the component can be reached from outside, made by the browser of the person (the server cannot ask itself). Joomla puts
  * no .htaccess around a component, so the door is normally open; a host that refuses PHP files in components/ answers 403 here.
  */
 function door_block(): string
 {
     $url = json_encode(door_address(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?: '""';
+    $refused = json_encode(DoorHint::forbidden(security_extensions(), 'components/com_threadsafeconnector/' . AgentPlugin::ENTRY_FILE), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?: '""';
 
     return '<p><strong>Can the central ThreadSafe reach the door of the agent?</strong> <span id="tsc-door" role="status">The page is asking the web server ...</span></p>'
         . '<script>(function () {var out = document.getElementById("tsc-door");'
         . 'function say(text, cls) {out.textContent = text; out.className = cls;}'
         . 'fetch(' . $url . ', {credentials: "omit", cache: "no-store"}).then(function (r) {return r.text().then(function (t) {'
         . 'if (r.status === 404 && t.trim() === "Not found.") {say("Yes: the door answers like a file that is not there to anybody without the secret.", "tsc-ok");}'
-        . 'else if (r.status === 403) {say("No: the web server refuses the door (403). Ask the host to allow agent.php in components/com_threadsafeconnector.", "tsc-fail");}'
+        . 'else if (r.status === 403) {say(' . $refused . ', "tsc-fail");}'
         . 'else {say("Unexpected answer: HTTP " + r.status + ".", "tsc-fail");}});})'
         . '.catch(function () {say("The browser could not ask (another address or a certificate problem). Test it from the central ThreadSafe with profile test.", "tsc-help");});})();</script>';
 }
