@@ -1,23 +1,45 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!-- ThreadSafe logo. The grammar of the other applications of this author (SetLister): the graphite tile, one shape in outline, and a brass disc with a
-     graphite rim that steps out of it. Here the shape is the door of a safe (the backup is kept safe: hinges, a combination dial) and the disc is the
-     restore: a counter-clockwise arrow around clock hands. Colours are the tokens of docs/DESIGN.md: graphite #1b232c, brass #e0a13d. The mark is moved
-     by (-190, -220) so that the safe and the disc together sit in the middle of the tile. -->
-<svg width="100%" height="100%" viewBox="0 0 4500 4500" version="1.1" xmlns="http://www.w3.org/2000/svg" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;">
-    <rect x="225" y="225" width="4050" height="4050" rx="141.667" style="fill:#1b232c;"/>
-    <g transform="translate(-190,-220)">
-        <!-- the door, with its two hinges -->
-        <rect x="1080" y="1020" width="2340" height="2340" rx="120" style="fill:none;stroke:#e0a13d;stroke-width:66.67px;"/>
-        <rect x="960" y="1380" width="190" height="320" rx="41.667" style="fill:#e0a13d;"/>
-        <rect x="960" y="2680" width="190" height="320" rx="41.667" style="fill:#e0a13d;"/>
-        <!-- the combination dial -->
-        <circle cx="1950" cy="1830" r="450" style="fill:none;stroke:#e0a13d;stroke-width:66.67px;"/>
-        <path d="M1950,1380 L1950,1460 M1950,2200 L1950,2280 M1500,1830 L1580,1830 M2320,1830 L2400,1830" style="fill:none;stroke:#e0a13d;stroke-width:90px;"/>
-        <circle cx="1950" cy="1830" r="150" style="fill:#e0a13d;"/>
-        <!-- the disc: restore -->
-        <circle cx="3260" cy="3300" r="640" style="fill:#e0a13d;stroke:#1b232c;stroke-width:100px;"/>
-        <path d="M3472.1,3047.2 A330,330 0 1 0 3493.3,3533.3" style="fill:none;stroke:#1b232c;stroke-width:110px;"/>
-        <path d="M3260,3170 L3260,3300 L3365,3360" style="fill:none;stroke:#1b232c;stroke-width:95px;"/>
-        <path d="M3670.1,3356.6 L3645.4,3685.4 L3341.3,3381.3 Z" style="fill:#1b232c;stroke:#1b232c;stroke-width:40px;"/>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 4500 4500" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:1.5;">
+    <path d="M4133.333,225C4211.521,225 4275,288.479 4275,366.667L4275,4133.333C4275,4211.521 4211.521,4275 4133.333,4275L366.667,4275C288.479,4275 225,4211.521 225,4133.333L225,366.667C225,288.479 288.479,225 366.667,225L4133.333,225Z" style="fill:rgb(27,35,44);"/>
+    <g id="Kreis" transform="matrix(1,0,0,1,64.731123,60)">
+        <path d="M1897.8,3079.965C1897.8,3079.965 2160,3209.834 2160,3360C2160,3708.097 1669.71,3849.083 1174.55,3514.407C61.218,2761.914 377.052,600 2185.269,600C4281.486,600 4281.486,3836.794 2185.269,3836.794" style="fill:none;stroke:rgb(224,161,61);stroke-width:84px;"/>
+    </g>
+    <g id="Schlaufe-Hinten" affinity:id="Schlaufe Hinten" transform="matrix(1,-0,0,1,64.731123,60)">
+        <path d="M1020,2250C1525.1,2249.92 2051.733,2306.4 2281.269,2407.015" style="fill:none;stroke:rgb(224,161,61);stroke-width:84px;"/>
+    </g>
+    <g id="Nadel">
+        <g transform="matrix(0.375,-0.649519,0.649519,0.375,1650.969489,3281.658507)">
+            <path d="M3200,180.501C3200,240.322 1360.377,248.005 572.956,342.501C420.275,360.823 420.52,361.501 313.25,360.501C-103.732,356.613 -103.75,0.501 313.25,0.501C421.023,0.501 420.707,-0.297 572.956,18.501C1360.235,115.702 3200,120.501 3200,180.501ZM420,72.501L251.25,72.501C191.643,72.501 143.25,120.894 143.25,180.501C143.25,240.107 191.643,288.501 251.25,288.501L420,288.501C479.607,288.501 615.274,240.107 615.274,180.501C615.274,120.894 479.607,72.501 420,72.501Z" style="fill:rgb(27,35,44);"/>
+        </g>
+        <g transform="matrix(0.375,-0.649519,0.649519,0.375,1530.969489,3281.658507)">
+            <path d="M3200,180.501C3200,240.322 1360.377,248.005 572.956,342.501C420.275,360.823 420.52,361.501 313.25,360.501C-103.732,356.613 -103.75,0.501 313.25,0.501C421.023,0.501 420.707,-0.297 572.956,18.501C1360.235,115.702 3200,120.501 3200,180.501ZM420,72.501L251.25,72.501C191.643,72.501 143.25,120.894 143.25,180.501C143.25,240.107 191.643,288.501 251.25,288.501L420,288.501C479.607,288.501 615.274,240.107 615.274,180.501C615.274,120.894 479.607,72.501 420,72.501Z" style="fill:rgb(27,35,44);"/>
+        </g>
+        <g transform="matrix(0.375,-0.649519,0.649519,0.375,1590.969489,3381.658507)">
+            <path d="M3200,180.501C3200,240.322 1360.377,248.005 572.956,342.501C420.275,360.823 420.52,361.501 313.25,360.501C-103.732,356.613 -103.75,0.501 313.25,0.501C421.023,0.501 420.707,-0.297 572.956,18.501C1360.235,115.702 3200,120.501 3200,180.501ZM420,72.501L251.25,72.501C191.643,72.501 143.25,120.894 143.25,180.501C143.25,240.107 191.643,288.501 251.25,288.501L420,288.501C479.607,288.501 615.274,240.107 615.274,180.501C615.274,120.894 479.607,72.501 420,72.501Z" style="fill:rgb(27,35,44);"/>
+        </g>
+        <g transform="matrix(0.375,-0.649519,0.649519,0.375,1590.969489,3181.658507)">
+            <path d="M3200,180.501C3200,240.322 1360.377,248.005 572.956,342.501C420.275,360.823 420.52,361.501 313.25,360.501C-103.732,356.613 -103.75,0.501 313.25,0.501C421.023,0.501 420.707,-0.297 572.956,18.501C1360.235,115.702 3200,120.501 3200,180.501ZM420,72.501L251.25,72.501C191.643,72.501 143.25,120.894 143.25,180.501C143.25,240.107 191.643,288.501 251.25,288.501L420,288.501C479.607,288.501 615.274,240.107 615.274,180.501C615.274,120.894 479.607,72.501 420,72.501Z" style="fill:rgb(27,35,44);"/>
+        </g>
+        <g transform="matrix(0.375,-0.649519,0.649519,0.375,1590.969489,3281.658507)">
+            <path d="M3200,180.501C3200,240.322 1360.377,248.005 572.956,342.501C420.275,360.823 420.52,361.501 313.25,360.501C-103.732,356.613 -103.75,0.501 313.25,0.501C421.023,0.501 420.707,-0.297 572.956,18.501C1360.235,115.702 3200,120.501 3200,180.501ZM420,72.501L251.25,72.501C191.643,72.501 143.25,120.894 143.25,180.501C143.25,240.107 191.643,288.501 251.25,288.501L420,288.501C479.607,288.501 615.274,240.107 615.274,180.501C615.274,120.894 479.607,72.501 420,72.501Z" style="fill:rgb(224,161,61);"/>
+        </g>
+    </g>
+    <g id="Schlaufe-Vorne" affinity:id="Schlaufe Vorne">
+        <g id="Schlaufe-Vorne1" affinity:id="Schlaufe Vorne" transform="matrix(1,0,0,1,64.731123,110)">
+            <path d="M2292.812,2418C2368.203,2451.047 2400,2477.871 2400,2520C2400,2690.397 1308.031,2613 1663.031,2950C1698.055,2983.248 1813.269,3037.648 1813.269,3037.648" style="fill:none;stroke:rgb(27,35,44);stroke-width:84px;stroke-linecap:butt;"/>
+        </g>
+        <g id="Schlaufe-Vorne2" affinity:id="Schlaufe Vorne" transform="matrix(1,0,0,1,64.731123,10)">
+            <path d="M2292.812,2418C2368.203,2451.047 2400,2477.871 2400,2520C2400,2690.397 1308.031,2613 1663.031,2950C1698.055,2983.248 1813.269,3037.648 1813.269,3037.648" style="fill:none;stroke:rgb(27,35,44);stroke-width:84px;stroke-linecap:butt;"/>
+        </g>
+        <g id="Schlaufe-Vorne3" affinity:id="Schlaufe Vorne" transform="matrix(1,0,0,1,84.731123,60)">
+            <path d="M2292.812,2418C2368.203,2451.047 2400,2477.871 2400,2520C2400,2690.397 1308.031,2613 1663.031,2950C1698.055,2983.248 1813.269,3037.648 1813.269,3037.648" style="fill:none;stroke:rgb(27,35,44);stroke-width:84px;stroke-linecap:butt;"/>
+        </g>
+        <g id="Schlaufe-Vorne4" affinity:id="Schlaufe Vorne" transform="matrix(1,0,0,1,44.731123,60)">
+            <path d="M2292.812,2418C2368.203,2451.047 2400,2477.871 2400,2520C2400,2690.397 1308.031,2613 1663.031,2950C1698.055,2983.248 1813.269,3037.648 1813.269,3037.648" style="fill:none;stroke:rgb(27,35,44);stroke-width:84px;stroke-linecap:butt;"/>
+        </g>
+        <g id="Schlaufe-Vorne5" affinity:id="Schlaufe Vorne" transform="matrix(1,0,0,1,64.731123,60)">
+            <path d="M2292.812,2418C2368.203,2451.047 2400,2477.871 2400,2520C2400,2690.397 1308.031,2613 1663.031,2950C1698.055,2983.248 1813.269,3037.648 1813.269,3037.648" style="fill:none;stroke:rgb(224,161,61);stroke-width:84px;stroke-linecap:butt;"/>
+        </g>
     </g>
 </svg>

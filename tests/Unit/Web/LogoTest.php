@@ -57,10 +57,10 @@ final class LogoTest extends TestCase
 
     public function testTheMarkupHasTheShapesOfTheDesignFile(): void
     {
-        $design = (string) file_get_contents(self::ROOT . '/.design/logo.svg');
+        $design = self::geometry((string) file_get_contents(self::ROOT . '/.design/favicon.svg'));
 
-        self::assertSame(self::geometry($design), self::geometry(Logo::svg()), 'the logo in the code and .design/logo.svg have drifted apart');
-        self::assertSame(self::geometry((string) file_get_contents(self::ROOT . '/.design/favicon.svg')), self::geometry(Logo::favicon()));
+        self::assertSame($design, self::geometry(Logo::favicon()), 'the logo in the code and .design/favicon.svg have drifted apart');
+        self::assertSame($design, self::geometry(Logo::svg()), 'the mark of the pages has the shapes of the favicon');
     }
 
     public function testTheFaviconFileOfTheInterfaceIsTheFaviconOfTheCode(): void
