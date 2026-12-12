@@ -43,25 +43,48 @@ final class DoorHint
     }
 
     /**
-     * The sentence for a 403 on the door: what it is, and for each extension that was found the way to release the door.
+     * What to say for a 403 on the door, in parts, so that the page can set it out: what happened, why it is not the agent, and for each extension
+     * that was found the steps that release the door (or, with none, where to look). Plain text; the page escapes it.
+     *
+     * The names of the menus are those of the English documentation of the extensions (the component speaks English only).
      *
      * @param list<string> $found the result of {@see found()}
      * @param string       $path  the path of the door in the site, e.g. `components/com_threadsafeconnector/agent.php`
+     *
+     * @return array{summary: string, lead: string, file: string, ways: list<array{title: string, steps: list<string>}>, more: string}
      */
-    public static function forbidden(array $found, string $path): string
+    public static function forbidden(array $found, string $path): array
     {
-        $text = 'No: the web server refuses the door (403). The agent itself never answers like that, so a rule of the site or of the host does, and it has to let ' . $path . ' through (only that file; the tool next to it must stay closed).';
+        $ways = [];
         if (in_array(self::HTPROTECT, $found, true)) {
-            $text .= ' HTProtect is installed: in HTProtect > Schutzschild > Erweiterte Einstellungen enter ' . $path . ' in the field "Einzeldateien direkt freigeben", then "Speichern + .htaccess schreiben".';
+            $ways[] = ['title' => 'HTProtect is installed', 'steps' => [
+                'Open HTProtect > Protection shield > Advanced settings.',
+                'Enter the file in the field "Allow individual files directly", on a line of its own.',
+                'Press "Save + write .htaccess".',
+            ]];
         }
         if (in_array(self::ADMIN_TOOLS, $found, true)) {
-            $text .= ' Admin Tools is installed: in Admin Tools > Web Application Firewall > .htaccess Maker add ' . $path . ' to the files that may be reached directly, save and apply.';
+            $ways[] = ['title' => 'Admin Tools is installed', 'steps' => [
+                'Open Admin Tools > Web Application Firewall > .htaccess Maker.',
+                'Add the file to the files that may be reached directly.',
+                'Save and apply.',
+            ]];
         }
-        if ($found === []) {
-            $text .= ' No security extension was found; look at the error log of the web server (it names the rule), at the .htaccess files above the component, at the rights of the file, and ask the host about a firewall.';
+        if ($ways === []) {
+            $ways[] = ['title' => 'No security extension was found', 'steps' => [
+                'Look at the error log of the web server: it names the rule.',
+                'Look at the .htaccess files above the component and at the rights of the file.',
+                'Ask the host about a firewall.',
+            ]];
         }
 
-        return $text . ' More in docs/CONNECTOR.md, section 2.';
+        return [
+            'summary' => 'No: the web server refuses the door (403).',
+            'lead' => 'The agent itself never answers like that, so a rule of the site or of the host does. It has to let this file through (only that file; the tool next to it must stay closed):',
+            'file' => $path,
+            'ways' => $ways,
+            'more' => 'More in docs/CONNECTOR.md, section 2.',
+        ];
     }
 
     private function __construct()

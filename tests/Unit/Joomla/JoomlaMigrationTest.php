@@ -70,6 +70,13 @@ final class JoomlaMigrationTest extends TestCase
         self::assertNotContains('finder_taxonomy', $request->skipTables);
     }
 
+    public function testTheAddressOfAnUpdateSiteIsNotTheAddressOfTheSiteAndStays(): void
+    {
+        $request = (new RequestBuilder())->build(['root' => $this->root(), 'skipColumns' => ['content.metadata']]);
+
+        self::assertSame(['content.metadata', 'update_sites.location'], $request->skipColumns);
+    }
+
     public function testANewDomainWithoutAnOldOneIsRefusedBecauseJoomlaDoesNotKnowItsOwnAddress(): void
     {
         $this->expectException(GuardFailed::class);

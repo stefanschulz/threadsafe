@@ -228,14 +228,21 @@ function security_extensions(): array
 function door_block(): string
 {
     $url = json_encode(door_address(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?: '""';
-    $refused = json_encode(DoorHint::forbidden(security_extensions(), 'components/com_threadsafeconnector/' . AgentPlugin::ENTRY_FILE), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?: '""';
+    $hint = DoorHint::forbidden(security_extensions(), 'components/com_threadsafeconnector/' . AgentPlugin::ENTRY_FILE);
+    $refused = json_encode($hint['summary'], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?: '""';
+    $help = '<p>' . h($hint['lead']) . '</p><p><code>' . h($hint['file']) . '</code></p>';
+    foreach ($hint['ways'] as $way) {
+        $help .= '<h4>' . h($way['title']) . '</h4><ol>' . implode('', array_map(static fn (string $step): string => '<li>' . h($step) . '</li>', $way['steps'])) . '</ol>';
+    }
+    $help .= '<p class="tsc-help">' . h($hint['more']) . '</p>';
 
     return '<p><strong>Can the central ThreadSafe reach the door of the agent?</strong> <span id="tsc-door" role="status">The page is asking the web server ...</span></p>'
+        . '<div id="tsc-door-help" class="tsc-box tsc-door-help" hidden>' . $help . '</div>'
         . '<script>(function () {var out = document.getElementById("tsc-door");'
         . 'function say(text, cls) {out.textContent = text; out.className = cls;}'
         . 'fetch(' . $url . ', {credentials: "omit", cache: "no-store"}).then(function (r) {return r.text().then(function (t) {'
         . 'if (r.status === 404 && t.trim() === "Not found.") {say("Yes: the door answers like a file that is not there to anybody without the secret.", "tsc-ok");}'
-        . 'else if (r.status === 403) {say(' . $refused . ', "tsc-fail");}'
+        . 'else if (r.status === 403) {say(' . $refused . ', "tsc-fail");document.getElementById("tsc-door-help").hidden = false;}'
         . 'else {say("Unexpected answer: HTTP " + r.status + ".", "tsc-fail");}});})'
         . '.catch(function () {say("The browser could not ask (another address or a certificate problem). Test it from the central ThreadSafe with profile test.", "tsc-help");});})();</script>';
 }
@@ -256,5 +263,10 @@ function styles(): string
         . '.tsc code{background:var(--recess);padding:.05rem .3rem;border-radius:3px;overflow-wrap:anywhere}.tsc pre{background:var(--recess);padding:.7rem;border-radius:4px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}'
         . '.tsc-ok,.tsc .ok{color:var(--ok);font-weight:600}.tsc-fail,.tsc .fail{color:var(--error);font-weight:600}'
         . '@media (max-width:600px){.tsc-state{grid-template-columns:1fr}.tsc-state dt{margin-top:.5rem}}'
+        // Joomla's dark mode (the Atum template) does not reach the colours above: the same tokens as the dark scheme of ThreadSafe (docs/DESIGN.md)
+        . ':is([data-color-scheme="dark"],[data-bs-theme="dark"]) .tsc{--text:#e9ebe8;--soft:#9aa2a8;--panel:#1b232c;--panel2:#212a33;--recess:#0f1318;--border:#303b47;--strong:#6a7784;--brass:#e0a13d;--fill:#e0a13d;--edge:#e0a13d;--ok:#5cb87a;--error:#e87065}'
+        // the template colours headings, labels and code by itself: on our panels they have to follow our tokens
+        . '.tsc h2,.tsc h3,.tsc h4,.tsc label,.tsc summary,.tsc .tsc-title{color:var(--text)}.tsc code,.tsc pre{color:var(--text)}'
+        . '.tsc-door-help h4{font-size:1rem;margin:.9rem 0 .3rem}.tsc-door-help ol{margin:0 0 .4rem 1.2rem;padding:0}.tsc-door-help li{margin:.2rem 0}'
         . '</style>';
 }

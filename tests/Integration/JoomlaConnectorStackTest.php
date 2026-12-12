@@ -262,7 +262,7 @@ final class JoomlaConnectorStackTest extends IntegrationTestCase
             file_put_contents($htaccess, ($before ?? '') . "\n# BEGIN HTProtect\n# END HTProtect\n");
             $page = self::admin()->get(self::pageUrl())['body'];
             self::assertStringContainsString('HTProtect is installed', $page, 'the name in the .htaccess is found');
-            self::assertStringContainsString('Einzeldateien direkt freigeben', $page);
+            self::assertStringContainsString('Allow individual files directly', $page);
             self::assertStringContainsString('components/com_threadsafeconnector/agent.php', $page);
             self::assertStringNotContainsString('Admin Tools is installed', $page);
         } finally {

@@ -44,7 +44,7 @@ final class KeyOptions
             return array_map(static fn (string $key): Identity => new X25519Identity($key), AgeKeys::secretKeysIn(self::read((string) $input->value('identity-file'))));
         }
         if ($input->has('passphrase-file')) {
-            return [new PassphraseIdentity(rtrim(self::read((string) $input->value('passphrase-file')), "\r\n"))];
+            return [new PassphraseIdentity(self::passphraseIn((string) $input->value('passphrase-file')))];
         }
         $fromEnvironment = getenv('THREADSAFE_PASSPHRASE');
 
@@ -78,11 +78,27 @@ final class KeyOptions
     public static function passphrase(Input $input): ?string
     {
         if ($input->has('passphrase-file')) {
-            return rtrim(self::read((string) $input->value('passphrase-file')), "\r\n");
+            return self::passphraseIn((string) $input->value('passphrase-file'));
         }
         $fromEnvironment = getenv('THREADSAFE_PASSPHRASE');
 
         return is_string($fromEnvironment) && $fromEnvironment !== '' ? $fromEnvironment : null;
+    }
+
+    /**
+     * The passphrase in a file. A key file given here by mistake would only say "does not open this file" when it is used to open a backup, and
+     * would become the passphrase of a new one: it is refused with the option that was meant.
+     *
+     * @throws UsageError the file cannot be read, or it holds a secret key
+     */
+    private static function passphraseIn(string $file): string
+    {
+        $content = self::read($file);
+        if (preg_match('/^AGE-SECRET-KEY-1/mi', $content) === 1) {
+            throw new UsageError("\"$file\" holds a secret key, not a passphrase: to open a backup give it with --identity-file; a new backup for a key uses the public keys of the profile.");
+        }
+
+        return rtrim($content, "\r\n");
     }
 
     private static function read(string $file): string

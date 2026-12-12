@@ -34,11 +34,24 @@ final class RequestBuilder extends BaseRequestBuilder
         'finder_links', 'finder_links_terms', 'finder_logging', 'finder_taxonomy_map', 'finder_terms', 'finder_tokens', 'finder_tokens_aggregate',
     ];
 
+    /**
+     * The address of an update site is that of the server of an extension, not of this site, also where the two share a host: it stays. The
+     * manifest files of the extensions name it too, and Joomla rebuilds the table from them.
+     *
+     * @var string "table.column", the table without prefix
+     */
+    public const string UPDATE_SITE_ADDRESS = 'update_sites.location';
+
     public function build(array $settings): MigrationRequest
     {
         $given = $settings['skipTables'] ?? [];
         if (is_array($given)) {
             $settings['skipTables'] = array_values(array_unique([...$given, ...self::SKIPPED_TABLES]));
+        }
+
+        $columns = $settings['skipColumns'] ?? [];
+        if (is_array($columns)) {
+            $settings['skipColumns'] = array_values(array_unique([...$columns, self::UPDATE_SITE_ADDRESS]));
         }
 
         return parent::build($settings);

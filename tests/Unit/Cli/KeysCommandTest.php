@@ -76,6 +76,21 @@ final class KeysCommandTest extends TestCase
         self::assertSame($content, file_get_contents($file), 'the first key is still there');
     }
 
+    public function testAKeyFileGivenAsAPassphraseIsRefusedWithTheOptionThatWasMeant(): void
+    {
+        $key = $this->tempDirectory() . '/key.txt';
+        self::assertSame(0, $this->cli(['generate', '--output=' . $key])[0]);
+        $file = $this->tempDirectory() . '/backup.age';
+        file_put_contents($file, 'x');
+
+        [$code, , $err] = $this->cli(['check', $file, '--passphrase-file=' . $key]);
+
+        self::assertSame(1, $code);
+        self::assertStringContainsString('holds a secret key, not a passphrase', $err);
+        self::assertStringContainsString('--identity-file', $err);
+        self::assertStringNotContainsString('AGE-SECRET-KEY', $err, 'the secret is not shown');
+    }
+
     public function testAPassphraseIsMadeInTheShapePromised(): void
     {
         [$code, $out] = $this->cli(['passphrase']);
