@@ -4,7 +4,7 @@ Status: **concept (2026-12-11, asked for by the owner). Nothing is built, and no
 
 ## 1. Goal and why
 
-Akeeba Panopticon was discontinued (announced 2026-12-08). The owner considers a **separate application** that watches many Joomla and WordPress sites and updates them by rule, with a fresh backup before each update. It is called the *companion* here; it has no name yet.
+Akeeba Panopticon was discontinued (announced 2026-12-08). The owner considers a **separate application** that watches many Joomla and WordPress sites and updates them by rule, with a fresh backup before each update. It is called **ThreadCare** (chosen 2026-12-12), and *the companion* in this text.
 
 ThreadSafe gets **no update features** (decided 2026-11-11, unchanged). It only learns to answer another program that asks: *back up this profile now, and tell me how it went*.
 
