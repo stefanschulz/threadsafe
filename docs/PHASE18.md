@@ -1,6 +1,6 @@
 # Phase 18 - Passkeys as a second factor after a Joomla restore
 
-Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work packages 1 (the report), 2 (the removal), 3 (the wizard), 4 (the Docker proof) and 5 (the documentation) are built; the owner's field test (6) is open.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
+Status: **planned (2026-12-08, asked for by the owner); the spikes ran on 2026-12-08 (section 8); work packages 1 (the report), 2 (the removal), 3 (the wizard), 4 (the Docker proof) and 5 (the documentation) are built; the owner's field test (6) is done (2026-12-12). Released as 1.4.0, together with phase 17.** The decisions of section 7.2 were gone through with the owner on 2026-12-08 and follow the recommendations.
 
 ## 1. Goal and why now
 
@@ -81,7 +81,7 @@ The stack's Joomla 6 (`joomla6`, or a site of its own as in phase 17) gets accou
 2. **When the field is offered:** **decided (a):** always, its help saying that it matters only on another host (recommended: simple, and the administrator knows best); (b) only when the host changes.
 3. **The passwordless login (6, question 4):** **decided (a):** one line in the report, nothing removed (recommended); (b) nothing.
 4. **WordPress and PrestaShop:** **decided (a):** not in this phase; written down as a limit (recommended: WordPress has no passkeys of its own, they come from plugins that store them differently, and no real case is known); (b) the same report for the known WordPress plugins.
-5. **Release:** **decided (a):** with the next minor after 1.4.0, `1.5.0` (recommended); (b) together with 1.4.0, which waits for the field test of phase 17.
+5. **Release:** **decided (a):** with the next minor after 1.4.0, `1.5.0` (recommended); (b) together with 1.4.0, which waits for the field test of phase 17. **Changed (owner, 2026-12-12): (b), both phases are released as 1.4.0.**
 
 ## 8. Findings
 
@@ -147,6 +147,10 @@ Tests: the groups `joomla-passkeys` and `joomla` together (11 tests, with the pa
 
 ### Work package 5: the documentation (2026-12-08)
 
-As built: [JOOMLA.md](JOOMLA.md) has a section 5.1 *Passkeys after a move* (why a passkey dies on another host name, what the report says and where, the two ways in, what happens to the other accounts and to the passwordless login), the option and field in the table of section 5, the two steps in the list of what is adapted, a limit in section 8, three messages in section 9 and phase 6b in section 10. [MIGRATE.md](MIGRATE.md) section 13 names the steps and `--mfa-reset`; [RESTORE.md](RESTORE.md) section 3 names the field and the box *Before you log in*; `CHANGELOG.md` has the entry under *Unreleased*, next to the Joomla component of phase 17 (release 1.4.0 waits for its field test; this phase is meant for 1.5.0, decision 5, so the notes are split when 1.4.0 is made, unless the two go out together).
+As built: [JOOMLA.md](JOOMLA.md) has a section 5.1 *Passkeys after a move* (why a passkey dies on another host name, what the report says and where, the two ways in, what happens to the other accounts and to the passwordless login), the option and field in the table of section 5, the two steps in the list of what is adapted, a limit in section 8, three messages in section 9 and phase 6b in section 10. [MIGRATE.md](MIGRATE.md) section 13 names the steps and `--mfa-reset`; [RESTORE.md](RESTORE.md) section 3 names the field and the box *Before you log in*; `CHANGELOG.md` has the entry under *Unreleased*, next to the Joomla component of phase 17 (the two go out together as 1.4.0, decision 5 as changed on 2026-12-12).
 
 - The plan said that a restore on the same host "changes and reports nothing about passkeys". It reports nothing; a name given in *Remove the passkeys of* is still honoured there, which the documentation says.
+
+### Work package 6: the owner's field test (2026-12-12)
+
+On a real Joomla site, restored under another host name (together with the field test of phase 17, [PHASE17.md](PHASE17.md) section 8). The owner reported the tests green. One finding of that restore is not about passkeys and is fixed: the addresses of update sites on the old host were rewritten ([JOOMLA.md](JOOMLA.md) section 4).

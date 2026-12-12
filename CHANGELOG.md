@@ -4,7 +4,9 @@ All notable changes of ThreadSafe. The format follows [Keep a Changelog](https:/
 [semantic](https://semver.org/). A tag `vX.Y.Z` makes a release only if this file has a section `## [X.Y.Z]` with notes: they are the text
 of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-12
+
+**The Joomla component of the connector** (phase 17) and **passkeys after a Joomla restore** (phase 18), with a new logo. It builds on 1.3.0. Field test on one real Joomla 6 site on PHP 8.4: the agent paired (behind HTProtect), a backup checked in full with the secret key, a restore under another host name; the findings are fixed. Not tried: Joomla 5 on PHP 8.4, a web server that ignores `.htaccess`, a site of someone else's.
 
 ### Added
 
@@ -13,7 +15,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 - **The connector guide says what to do about a 403 on `agent.php`** (a security extension such as HTProtect or Admin Tools forbids a PHP file it does not know): which file to release and where; found on the first Joomla site paired with the component. See [docs/CONNECTOR.md](docs/CONNECTOR.md) section 2.
 - **A page for a key pair of a site with an agent** (`/keys`, linked from the form *New site with an agent*): a site with an agent has its public keys set on the site, and there was no way in the browser to make the pair. The page shows the key file once, with **Save as a file** (to your computer), **Copy** and **Print**, and the public key to enter on the site; the server keeps nothing of the secret half. See [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
 - **The ZIP of the WordPress plugin is called `threadsafe-connector-wordpress-X.Y.Z.zip`** (it was `threadsafe-connector-X.Y.Z.zip`), so that the three connectors (`-wordpress-`, `-prestashop-`, `-joomla-`) can be told apart in a release. Only the name of the file changes: the plugin directory in `wp-content/plugins/` stays `threadsafe-connector`, so an installed plugin is updated as before.
-- **A Joomla component for the connector** (phase 17): `threadsafe-connector-joomla-X.Y.Z.zip` installs in the extension manager of Joomla 5.4 and 6 (PHP 8.4 or newer; an older PHP is refused at the install), pairs the agent on its page *Components > ThreadSafe Connector* and keeps the workspace in `tmp/`. The component closes the tool next to its door with a `.htaccess`. Proven in Docker on three database servers; not yet tried on a real site. See [docs/CONNECTOR.md](docs/CONNECTOR.md).
+- **A Joomla component for the connector** (phase 17): `threadsafe-connector-joomla-X.Y.Z.zip` installs in the extension manager of Joomla 5.4 and 6 (PHP 8.4 or newer; an older PHP is refused at the install), pairs the agent on its page *Components > ThreadSafe Connector* and keeps the workspace in `tmp/`. The component closes the tool next to its door with a `.htaccess`. Proven in Docker on three database servers and tried on one real site. See [docs/CONNECTOR.md](docs/CONNECTOR.md).
 
 ### Fixed
 
