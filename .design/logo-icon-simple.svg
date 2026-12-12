@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <!-- The same for 16 px: a solid needle and the ring. -->
-  <path d="M7.6,16.6 C5.4,19.4 7.6,22 12,22 A10,10 0 1 0 3.3,7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <g transform="rotate(45 12 12)">
-  <path d="M12,0 C12.6,3.6 14.9,10 14.9,15.5 V19.50 A2.9,2.9 0 0 1 9.1,19.50 V15.5 C9.1,10 11.4,3.6 12,0 Z" fill="currentColor" fill-rule="evenodd"/>
+  <!-- The same for 16 px: a solid needle and a heavier ring. -->
+  <g transform="matrix(0.88,0,0,0.88,1.44,1.44)">
+  <g transform="matrix(-0,-1.12747,-1.186994,0,26.278844,26.240106)">
+  <path d="M7.879,13.032C6.921,10.305 3.343,11.625 3.404,15.011C3.512,20.999 9.515,22 12,22C17.471,21.978 21.96,17.471 21.96,12C21.96,6.514 17.446,2 11.96,2C8.392,2 5.084,3.91 3.3,7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="matrix(0.866025,0.5,-0.363673,0.6299,6.200726,-0.384299)">
+  <path d="M12,0C12.6,3.6 14.9,10 14.9,15.5L14.9,19.5C14.9,21.091 13.591,22.4 12,22.4C10.409,22.4 9.1,21.091 9.1,19.5L9.1,15.5C9.1,10 11.4,3.6 12,0Z" fill="currentColor" fill-rule="evenodd"/>
+  </g>
   </g>
 </svg>
