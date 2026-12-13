@@ -129,6 +129,10 @@ final class ProfileForm
         }
         if (array_key_exists('keep', $values) || array_key_exists('max_age_days', $values) || array_key_exists('max_size', $values)) {
             $data['retention'] = self::retention($values, $errors);
+            // the number for the backups made on request has no field here; it stays
+            if ($current?->retention?->keepRequested !== null) {
+                $data['retention'] = ($data['retention'] ?? []) + ['keepRequested' => $current->retention->keepRequested];
+            }
         }
         if (array_key_exists('recipients', $values)) {
             $keys = self::lines($values['recipients']);

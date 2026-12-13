@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadSafe\Cli;
 
+use ThreadSafe\Api\ApiHolds;
 use ThreadSafe\App\BackupService;
 use ThreadSafe\App\CatalogService;
 use ThreadSafe\Profile\ProfileException;
@@ -84,7 +85,7 @@ final class BackupsCommand implements Command
             }
             $pinned = $input->has('pin');
 
-            return $this->pin($only ?? throw new UsageError('--pin and --unpin need the profile: backups <profile> --pin=BACKUP.'), (string) $input->value($pinned ? 'pin' : 'unpin'), $pinned, $profiles, $runs, $output);
+            return $this->pin($only ?? throw new UsageError('--pin and --unpin need the profile: backups <profile> --pin=BACKUP.'), (string) $input->value($pinned ? 'pin' : 'unpin'), $pinned, $profiles, $runs, $data, $output);
         }
         if ($input->has('delete')) {
             return $this->delete($only ?? throw new UsageError('--delete needs the profile: backups <profile> --delete=BACKUP --yes.'), (string) $input->value('delete'), $profiles, $input, $output);
@@ -177,13 +178,17 @@ final class BackupsCommand implements Command
         return $found;
     }
 
-    private function pin(string $profileId, string $backup, bool $pinned, ProfileStore $profiles, RunStore $runs, Output $output): ExitCode
+    private function pin(string $profileId, string $backup, bool $pinned, ProfileStore $profiles, RunStore $runs, string $data, Output $output): ExitCode
     {
         if (!ProfileStore::validId($profileId) || !$profiles->exists($profileId)) {
             throw new UsageError("There is no profile \"$profileId\".");
         }
         try {
             (new CatalogService($profiles, $runs))->pin($profileId, $backup, $pinned);
+            // the single-file tools have no clients of an API and do not carry the class
+            if (is_file($data . '/api-holds.json')) {
+                (new ApiHolds($data . '/api-holds.json'))->byPerson($profileId, $backup, $pinned);
+            }
         } catch (ProfileException|StorageException $e) {
             throw new UsageError($e->getMessage(), 0, $e);
         }

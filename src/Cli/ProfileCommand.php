@@ -86,6 +86,7 @@ final class ProfileCommand implements Command
             new OptionSpec('pause-schedule', 'edit: keep the schedule, but make no backups by it until it is resumed'),
             new OptionSpec('resume-schedule', 'edit: make backups by the schedule again (counted from now)'),
             new OptionSpec('keep', 'Retention: keep at most this many backups', takesValue: true, valueName: 'N'),
+            new OptionSpec('keep-requested', 'Retention: keep at most this many of the backups made on request (default 3)', takesValue: true, valueName: 'N'),
             new OptionSpec('max-age-days', 'Retention: remove backups older than this many days', takesValue: true, valueName: 'DAYS'),
             new OptionSpec('max-bytes', 'Retention: remove the oldest backups until the rest is below this size, e.g. 20G', takesValue: true, valueName: 'SIZE'),
             new OptionSpec('no-retention', 'edit: no retention rules any more'),
@@ -371,7 +372,7 @@ final class ProfileCommand implements Command
             $data['schedule'] = $schedule->withPaused($paused)->toArray();
         }
 
-        $rules = array_values(array_filter(['keep', 'max-age-days', 'max-bytes'], $input->has(...)));
+        $rules = array_values(array_filter(['keep', 'keep-requested', 'max-age-days', 'max-bytes'], $input->has(...)));
         if ($rules !== [] && $input->has('no-retention')) {
             throw new UsageError('--no-retention contradicts --' . implode(', --', $rules) . '.');
         }
@@ -380,7 +381,7 @@ final class ProfileCommand implements Command
         } elseif ($rules !== []) {
             // a rule that is not named stays as it is: "--keep=10" does not forget the age limit
             $retention = $current?->retention?->toArray() ?? [];
-            foreach (['keep' => 'keep', 'max-age-days' => 'maxAgeDays'] as $option => $key) {
+            foreach (['keep' => 'keep', 'keep-requested' => 'keepRequested', 'max-age-days' => 'maxAgeDays'] as $option => $key) {
                 if ($input->has($option)) {
                     $value = $input->value($option);
                     if ($value === null || preg_match('/^\d{1,6}$/', $value) !== 1) {
@@ -522,6 +523,7 @@ final class ProfileCommand implements Command
         if ($profile->retention !== null) {
             $rules = [
                 $profile->retention->keep === null ? null : 'keep ' . $profile->retention->keep,
+                $profile->retention->keepRequested === null ? null : 'keep ' . $profile->retention->keepRequested . ' made on request',
                 $profile->retention->maxAgeDays === null ? null : $profile->retention->maxAgeDays . ' days at most',
                 $profile->retention->maxBytes === null ? null : round($profile->retention->maxBytes / 1048576) . ' MB at most',
             ];

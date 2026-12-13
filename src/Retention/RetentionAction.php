@@ -17,6 +17,8 @@ final readonly class RetentionAction
 
     public const string SIZE = 'maxBytes';
 
+    public const string REQUESTED = 'keepRequested';
+
     public const string LEFTOVER = 'leftover';
 
     /**

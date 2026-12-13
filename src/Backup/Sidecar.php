@@ -59,6 +59,11 @@ final readonly class Sidecar
         return new self($this->manifest, $this->parts, $this->status, [...$this->transfers, $transfer], $this->pinned, $this->source, $this->encryption);
     }
 
+    public function withSource(string $source): self
+    {
+        return new self($this->manifest, $this->parts, $this->status, $this->transfers, $this->pinned, $source, $this->encryption);
+    }
+
     public function withPinned(bool $pinned): self
     {
         return new self($this->manifest, $this->parts, $this->status, $this->transfers, $pinned, $this->source, $this->encryption);
@@ -122,7 +127,7 @@ final readonly class Sidecar
             $transfers[] = ['target' => $transfer['target'], 'time' => $transfer['time'], 'success' => $transfer['success'], 'message' => $transfer['message']];
         }
 
-        $source = is_string($data['source'] ?? null) && in_array($data['source'], ['manual', 'schedule'], true) ? $data['source'] : '';
+        $source = is_string($data['source'] ?? null) && in_array($data['source'], ['manual', 'schedule', 'request'], true) ? $data['source'] : '';
 
         $encryption = null;
         if (isset($data['encryption'])) {

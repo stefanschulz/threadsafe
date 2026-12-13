@@ -105,6 +105,9 @@ final class RemoteProfileController
         $errors = [...$errors, ...$schedule['errors']];
         $data['schedule'] = $schedule['settings']?->toArray();
         $data['retention'] = ProfileForm::retention($values, $errors);
+        if ($current?->retention?->keepRequested !== null) {
+            $data['retention'] = ($data['retention'] ?? []) + ['keepRequested' => $current->retention->keepRequested];
+        }
         if ($data['schedule'] === null) {
             unset($data['schedule']);
         }

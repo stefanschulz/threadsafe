@@ -184,7 +184,7 @@ final class BackupService
      */
     public function startRequested(string $profileId, bool $snapshot): Run
     {
-        return $this->start($profileId, false, $snapshot, web: !$snapshot, source: 'manual');
+        return $this->start($profileId, false, $snapshot, web: !$snapshot, source: 'request');
     }
 
     /**

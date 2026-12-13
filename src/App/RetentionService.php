@@ -102,7 +102,8 @@ final class RetentionService
     public function automatic(SiteProfile $profile): ?RetentionPlan
     {
         if ($profile->retention === null) {
-            return null;
+            // no rules of the person to confirm: only the limit of the backups made on request
+            return $this->preview($profile)->delete === [] ? null : $this->carryOut($profile, 'retention', '');
         }
         $state = $this->states->load($profile->id);
         $plan = $this->preview($profile);

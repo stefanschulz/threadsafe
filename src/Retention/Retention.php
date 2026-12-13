@@ -33,6 +33,9 @@ final class Retention
 
     private const array USABLE = ['ok', 'ok-with-warnings', 'unverified'];
 
+    /** How many backups made on request stay if the profile does not say (docs/PHASE19.md, decision 3). */
+    public const int KEEP_REQUESTED = 3;
+
     /** @var Closure(string): bool */
     private readonly Closure $claimed;
 
@@ -51,16 +54,22 @@ final class Retention
 
     public function plan(SiteProfile $profile): RetentionPlan
     {
+        // without rules only the backups made on request are limited (docs/PHASE19.md 3.4)
         $rules = $profile->retention;
-        if ($rules === null) {
-            return new RetentionPlan(notes: ['The profile has no retention rules.']);
-        }
+        $keepRequested = $rules->keepRequested ?? self::KEEP_REQUESTED;
+        $none = new RetentionPlan(notes: ['The profile has no retention rules.']);
         $directory = $this->storage->directory();
         if (!is_dir($directory)) {
+            if ($rules === null) {
+                return $none;
+            }
             // a profile whose first backup has not been made, or a storage that is not mounted: either way nothing is deleted
             return new RetentionPlan(notes: ['The storage directory does not exist (yet; the first backup makes it), so there is nothing to delete.'], blocked: true);
         }
         if (!is_readable($directory) || @scandir($directory) === false) {
+            if ($rules === null) {
+                return $none;
+            }
             return new RetentionPlan(notes: ['The storage directory cannot be read, so nothing is deleted.'], blocked: true);
         }
 
@@ -75,6 +84,9 @@ final class Retention
                 ++$left;
             }
         }
+        if ($rules === null && count(array_filter($usable, self::isRequested(...))) <= $keepRequested) {
+            return $none;
+        }
         if ($left > 0) {
             $notes[] = $left . ' backup' . ($left === 1 ? ' is' : 's are') . ' faulty, incomplete or unreadable and left alone.';
         }
@@ -82,15 +94,15 @@ final class Retention
         $bytes = $this->size($usable);
         $actions = [];
         $remaining = $usable;
-        $cutoff = $rules->maxAgeDays === null ? null : $now - $rules->maxAgeDays * 86400;
-        while (($next = $this->next($remaining, $rules->keep, $cutoff, $rules->maxBytes)) !== null) {
+        $cutoff = $rules?->maxAgeDays === null ? null : $now - $rules->maxAgeDays * 86400;
+        while (($next = $this->next($remaining, $rules?->keep, $keepRequested, $cutoff, $rules?->maxBytes)) !== null) {
             [$index, $rule] = $next;
             $entry = $remaining[$index];
-            $actions[] = new RetentionAction($entry, $rule, $this->reason($rule, $remaining, $entry, $rules->keep, $rules->maxAgeDays, $rules->maxBytes, $now), $entry->sidecar?->size() ?? 0);
+            $actions[] = new RetentionAction($entry, $rule, $this->reason($rule, $remaining, $entry, $rules?->keep, $keepRequested, $rules?->maxAgeDays, $rules?->maxBytes, $now), $entry->sidecar?->size() ?? 0);
             array_splice($remaining, $index, 1);
         }
 
-        if ($rules->maxBytes !== null && $this->size($remaining) > $rules->maxBytes) {
+        if ($rules?->maxBytes !== null && $this->size($remaining) > $rules->maxBytes) {
             $notes[] = 'The size limit of ' . SpaceCheck::format($rules->maxBytes) . ' cannot be met: ' . SpaceCheck::format($this->size($remaining)) . ' remain, and the rest is protected (the newest backup, pinned or in use).';
         }
         $protected = count(array_filter($remaining, fn (BackupEntry $e): bool => $this->isProtected($e, $remaining)));
@@ -98,7 +110,7 @@ final class Retention
             $notes[] = $protected . ' backup' . ($protected === 1 ? ' is' : 's are') . ' protected: the newest usable one' . (count(array_filter($remaining, static fn (BackupEntry $e): bool => $e->sidecar?->pinned === true)) > 0 ? ', the pinned ones' : '') . ' and any that is in use.';
         }
 
-        return new RetentionPlan($actions, $this->leftovers($now), $notes, count($usable), $bytes);
+        return new RetentionPlan($actions, $rules === null ? [] : $this->leftovers($now), $notes, count($usable), $bytes);
     }
 
     /**
@@ -156,12 +168,14 @@ final class Retention
      *
      * @return array{int, string}|null its index and the rule
      */
-    private function next(array $remaining, ?int $keep, ?int $cutoff, ?int $maxBytes): ?array
+    private function next(array $remaining, ?int $keep, int $keepRequested, ?int $cutoff, ?int $maxBytes): ?array
     {
+        // newest first; the backups made on request are counted among themselves
         $counted = array_values(array_filter($remaining, static fn (BackupEntry $e): bool => $e->sidecar?->pinned !== true));
         $rank = [];
-        foreach ($counted as $position => $entry) {
-            $rank[$entry->name->base()] = $position;
+        $places = [false => 0, true => 0];
+        foreach ($counted as $entry) {
+            $rank[$entry->name->base()] = $places[(int) self::isRequested($entry)]++;
         }
         $oldestUnprotected = null;
         for ($i = count($remaining) - 1; $i >= 0; --$i) {
@@ -170,7 +184,11 @@ final class Retention
                 continue;
             }
             $oldestUnprotected ??= $i;
-            if ($keep !== null && ($rank[$entry->name->base()] ?? 0) >= $keep) {
+            if (self::isRequested($entry)) {
+                if (($rank[$entry->name->base()] ?? 0) >= $keepRequested) {
+                    return [$i, RetentionAction::REQUESTED];
+                }
+            } elseif ($keep !== null && ($rank[$entry->name->base()] ?? 0) >= $keep) {
                 return [$i, RetentionAction::KEEP];
             }
             if ($cutoff !== null && $entry->name->time->getTimestamp() < $cutoff) {
@@ -184,6 +202,11 @@ final class Retention
         return null;
     }
 
+    private static function isRequested(BackupEntry $entry): bool
+    {
+        return $entry->sidecar?->source === 'request';
+    }
+
     /**
      * @param list<BackupEntry> $remaining
      */
@@ -195,10 +218,11 @@ final class Retention
     /**
      * @param list<BackupEntry> $remaining
      */
-    private function reason(string $rule, array $remaining, BackupEntry $entry, ?int $keep, ?int $maxAgeDays, ?int $maxBytes, int $now): string
+    private function reason(string $rule, array $remaining, BackupEntry $entry, ?int $keep, int $keepRequested, ?int $maxAgeDays, ?int $maxBytes, int $now): string
     {
         return match ($rule) {
-            RetentionAction::KEEP => sprintf('keep %d: there are %d backups that count, this one is beyond the newest %d', (int) $keep, count(array_filter($remaining, static fn (BackupEntry $e): bool => $e->sidecar?->pinned !== true)), (int) $keep),
+            RetentionAction::KEEP => sprintf('keep %d: there are %d backups that count, this one is beyond the newest %d', (int) $keep, count(array_filter($remaining, static fn (BackupEntry $e): bool => $e->sidecar?->pinned !== true && !self::isRequested($e))), (int) $keep),
+            RetentionAction::REQUESTED => sprintf('a backup made on request, beyond the newest %d of those', $keepRequested),
             RetentionAction::AGE => sprintf('older than %d days (%d days old)', (int) $maxAgeDays, (int) floor(($now - $entry->name->time->getTimestamp()) / 86400)),
             default => sprintf('together the backups are %s, over the limit of %s', SpaceCheck::format($this->size($remaining)), SpaceCheck::format((int) $maxBytes)),
         };

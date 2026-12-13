@@ -10,9 +10,9 @@ namespace ThreadSafe\Profile;
  */
 final readonly class RetentionSettings
 {
-    private const array KEYS = ['keep', 'maxAgeDays', 'maxBytes'];
+    private const array KEYS = ['keep', 'maxAgeDays', 'maxBytes', 'keepRequested'];
 
-    private function __construct(public ?int $keep, public ?int $maxAgeDays, public ?int $maxBytes)
+    private function __construct(public ?int $keep, public ?int $maxAgeDays, public ?int $maxBytes, public ?int $keepRequested = null)
     {
     }
 
@@ -36,7 +36,10 @@ final readonly class RetentionSettings
         $maxAgeDays = self::count($data, 'maxAgeDays', 1, 36500);
         $maxBytes = self::count($data, 'maxBytes', 1048576, null);
 
-        return $keep === null && $maxAgeDays === null && $maxBytes === null ? null : new self($keep, $maxAgeDays, $maxBytes);
+        // how many backups made on request stay (docs/PHASE19.md 3.4); null: the default
+        $keepRequested = self::count($data, 'keepRequested', 1, 100000);
+
+        return $keep === null && $maxAgeDays === null && $maxBytes === null && $keepRequested === null ? null : new self($keep, $maxAgeDays, $maxBytes, $keepRequested);
     }
 
     /**
@@ -44,7 +47,7 @@ final readonly class RetentionSettings
      */
     public function toArray(): array
     {
-        return array_filter(['keep' => $this->keep, 'maxAgeDays' => $this->maxAgeDays, 'maxBytes' => $this->maxBytes], static fn (?int $value): bool => $value !== null);
+        return array_filter(['keep' => $this->keep, 'maxAgeDays' => $this->maxAgeDays, 'maxBytes' => $this->maxBytes, 'keepRequested' => $this->keepRequested], static fn (?int $value): bool => $value !== null);
     }
 
     /**

@@ -102,7 +102,8 @@ final class BackupRun implements Task
             throw new InvalidArgumentException($weak);
         }
         $state->passphrase = $passphrase;
-        $state->source = ($parameters['source'] ?? 'manual') === 'schedule' ? 'schedule' : 'manual';
+        $source = $parameters['source'] ?? 'manual';
+        $state->source = $source === 'schedule' || $source === 'request' ? $source : 'manual';
         if ($this->isRemote($profile)) {
             $state->phase = BackupState::REMOTE;
             $state->remote = \ThreadSafe\Remote\RemoteBackupRun::initial();

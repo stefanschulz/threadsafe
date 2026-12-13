@@ -101,7 +101,7 @@ final class ApiEndpoint
         if ($verdict === 'replay') {
             return $this->answer(['error' => 'replay', 'message' => 'This request was seen before.'], 403);
         }
-        $methods = ['profiles' => 'GET', 'request' => 'POST', 'status' => 'GET'];
+        $methods = ['profiles' => 'GET', 'request' => 'POST', 'status' => 'GET', 'hold' => 'POST', 'release' => 'POST'];
         if (!isset($methods[$call])) {
             return $this->answer(['error' => 'unknown', 'message' => 'There is no such call.'], 404);
         }
@@ -113,6 +113,7 @@ final class ApiEndpoint
             return match ($call) {
                 'request' => $this->request($client, $request),
                 'status' => $this->status($client, $request),
+                'hold', 'release' => $this->holding($client, $request, $call),
                 default => $this->profiles($client),
             };
         } catch (ApiRefusal $e) {
@@ -159,6 +160,22 @@ final class ApiEndpoint
         }
 
         return $this->job($job);
+    }
+
+    private function holding(ApiClient $client, Request $request, string $call): Response
+    {
+        $body = json_decode($request->body, true);
+        $profile = is_array($body) ? ($body['profile'] ?? null) : null;
+        $backup = is_array($body) ? ($body['backup'] ?? null) : null;
+        if (!is_string($profile) || !is_string($backup)) {
+            throw new ApiRefusal('bad-request', "\"$call\" needs \"profile\" and \"backup\".", 400);
+        }
+        $holding = new ApiHolding($this->data, new ProfileStore($this->data . '/profiles'));
+        $pinned = $call === 'hold' ? $holding->hold($client, $profile, $backup) : $holding->release($client, $profile, $backup);
+        (new AuditLog($this->data . '/audit.log', Config::load($this->data . '/config.json')->auditMaxBytes(), $this->clock))
+            ->record($call === 'hold' ? 'api.held' : 'api.released', '-', $request->remoteAddress, ['client' => $client->name, 'profile' => $profile, 'backup' => $backup]);
+
+        return $this->answer(['profile' => $profile, 'backup' => $backup, 'held' => $call === 'hold', 'pinned' => $pinned]);
     }
 
     private function job(ApiJob $job): Response

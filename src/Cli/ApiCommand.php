@@ -12,6 +12,7 @@ use ThreadSafe\Admin\Config;
 use ThreadSafe\Admin\ConfigException;
 use ThreadSafe\Api\ApiClientStore;
 use ThreadSafe\Api\ApiException;
+use ThreadSafe\Api\ApiHolding;
 use ThreadSafe\Api\ApiPairing;
 use ThreadSafe\Core\Exception\GuardFailed;
 use ThreadSafe\Core\ExitCode;
@@ -160,9 +161,11 @@ final class ApiCommand implements Command
     {
         $name = $input->argument(2) ?? throw new UsageError('api client remove needs a name ("api client list" shows them).');
         $audit = $this->audit($data);
-        if (!(new ApiClientStore($data . '/api-clients.json'))->remove($name)) {
-            throw new GuardFailed("There is no client \"$name\".");
-        }
+        $clients = new ApiClientStore($data . '/api-clients.json');
+        $client = $clients->find($name) ?? throw new GuardFailed("There is no client \"$name\".");
+        // what it held is released first: afterwards nobody could
+        (new ApiHolding($data, new ProfileStore($data . '/profiles')))->releaseAll($client);
+        $clients->remove($name);
         $audit->record('api.client.removed', '-', '', ['source' => 'command line', 'client' => $name]);
         $output->writeln("The client \"$name\" is removed; its pairing no longer works.");
 

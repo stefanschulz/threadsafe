@@ -392,6 +392,11 @@ final class RemoteBackupRun
         $sidecar = null;
         try {
             $sidecar = $storage->readSidecar($name);
+            // the site's agent does not know that the backup was asked for here; retention counts such backups apart
+            if ($s->source === 'request' && $sidecar->source !== 'request') {
+                $sidecar = $sidecar->withSource('request');
+                $storage->writeSidecar($name, $sidecar);
+            }
         } catch (Throwable) {
             // an encrypted backup has the minimal sidecar file, which reads fine; a file that cannot be read is told by the catalog later
         }

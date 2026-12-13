@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace ThreadSafe\Admin;
 
 use Throwable;
+use ThreadSafe\Api\ApiHolds;
+use ThreadSafe\Api\ApiException;
 use ThreadSafe\App\CatalogService;
 use ThreadSafe\Backup\BackupName;
 use ThreadSafe\Backup\Sidecar;
@@ -164,7 +166,7 @@ final class CatalogController
         $rows += [
             'Encryption' => $this->encryptionText($sidecar),
             'Kept' => $sidecar->pinned ? 'pinned: retention never deletes it' : 'by the retention rules of the profile (if it has any)',
-            'Asked for by' => ['manual' => 'a person (the command or the browser)', 'schedule' => 'the schedule'][$sidecar->source] ?? 'not recorded (made before this was noted)',
+            'Asked for by' => ['manual' => 'a person (the command or the browser)', 'schedule' => 'the schedule', 'request' => 'a program, through the API'][$sidecar->source] ?? 'not recorded (made before this was noted)',
             'Made' => $m->started->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s') . ' UTC, took ' . $m->duration() . ' s',
             'Application' => trim($m->application['name'] . ' ' . ($m->application['version'] ?? '')) . ' (website type ' . $m->type . ')',
             'Made with' => 'ThreadSafe ' . $m->toolVersion . ', PHP ' . $m->php,
@@ -299,7 +301,8 @@ final class CatalogController
         $pinned = $context->request->post('pinned') === '1';
         try {
             $this->service()->pin($profileId, $base, $pinned);
-        } catch (GuardFailed | ProfileException | StorageException $e) {
+            (new ApiHolds($this->services->data . '/api-holds.json'))->byPerson($profileId, $base, $pinned);
+        } catch (GuardFailed | ProfileException | StorageException | ApiException $e) {
             $context->flash('error', $e->getMessage());
 
             return Response::redirect($context->urls->to("/profiles/$profileId/backups/$base"));

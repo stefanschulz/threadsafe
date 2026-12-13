@@ -188,7 +188,8 @@ final class BackupState
             throw $invalid('phase');
         }
         $state->web = (($data['web'] ?? false) === true);
-        $state->source = ($data['source'] ?? 'manual') === 'schedule' ? 'schedule' : 'manual';
+        $source = $data['source'] ?? 'manual';
+        $state->source = $source === 'schedule' || $source === 'request' ? $source : 'manual';
         $state->phase = $phase;
         $state->passphrase = is_string($data['passphrase'] ?? null) ? $data['passphrase'] : '';
         $state->seal = $maybeArray('seal');
