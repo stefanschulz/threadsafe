@@ -16,7 +16,7 @@ use ThreadSafe\Core\Version;
  * backup and every website type; it is built once and kept with the backups.
  *
  * What goes in: all of `src/` except `src/Build` (the build itself), `src/Admin` (the web interface, which a restore has no use
- * for and which would triple the size) and `src/Auth` (the second factor of its login), the PHP of every plugin, and each plugin's `plugin.json` and
+ * for and which would triple the size), `src/Auth` (the second factor of its login) and `src/Api` (its clients), the PHP of every plugin, and each plugin's `plugin.json` and
  * `resources/`, which the code reads from disk at run time. Nothing else: no tests, no documentation, no configuration.
  */
 final class RestoreBuilder
@@ -48,7 +48,7 @@ final class RestoreBuilder
         foreach ([$this->root . '/src', $this->root . '/plugins'] as $directory) {
             foreach ($this->walk($directory) as $path) {
                 $relative = substr($path, strlen($this->root) + 1);
-                if (str_ends_with($path, '.php') && !str_starts_with($relative, 'src/Build/') && !str_starts_with($relative, 'src/Admin/') && !str_starts_with($relative, 'src/Auth/') && !str_starts_with($relative, 'src/Remote/') && !str_contains($relative, '/resources/') && !in_array($relative, $this->leaveOut, true)) {
+                if (str_ends_with($path, '.php') && !str_starts_with($relative, 'src/Build/') && !str_starts_with($relative, 'src/Admin/') && !str_starts_with($relative, 'src/Auth/') && !str_starts_with($relative, 'src/Api/') && !str_starts_with($relative, 'src/Remote/') && !str_contains($relative, '/resources/') && !in_array($relative, $this->leaveOut, true)) {
                     $files[] = $path;
                 }
             }

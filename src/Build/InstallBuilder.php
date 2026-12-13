@@ -38,7 +38,7 @@ final class InstallBuilder
         $files = [];
         foreach ($this->walk($this->root . '/src') as $path) {
             $relative = substr($path, strlen($this->root) + 1);
-            $excluded = str_starts_with($relative, 'src/Admin/') || str_starts_with($relative, 'src/Auth/') || (str_starts_with($relative, 'src/Build/') && $relative !== 'src/Build/ReleaseManifest.php');
+            $excluded = str_starts_with($relative, 'src/Admin/') || str_starts_with($relative, 'src/Auth/') || str_starts_with($relative, 'src/Api/') || (str_starts_with($relative, 'src/Build/') && $relative !== 'src/Build/ReleaseManifest.php');
             if (str_ends_with($path, '.php') && !$excluded) {
                 $files[] = $path;
             }

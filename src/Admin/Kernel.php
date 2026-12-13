@@ -6,6 +6,7 @@ namespace ThreadSafe\Admin;
 
 use Closure;
 use Throwable;
+use ThreadSafe\Api\ApiEndpoint;
 use ThreadSafe\App\TriggerService;
 use ThreadSafe\Auth\TwoFactorException;
 use ThreadSafe\Core\Paths;
@@ -73,6 +74,13 @@ final class Kernel
             if ($answer !== null) {
                 return $answer;
             }
+        }
+
+        if (str_starts_with($route, '/api/')) {
+            // like the trigger, the API does not depend on the switch of the web interface: it exists while there is a client
+            $answer = (new ApiEndpoint($this->data, $services->clock, $services->throttleDirectory(), $this->budgets))->handle($request, $method, substr($route, strlen('/api/')));
+
+            return $answer ?? $this->notFound();
         }
 
         if ($method === 'GET' && str_starts_with($route, '/health/')) {

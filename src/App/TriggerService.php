@@ -7,6 +7,8 @@ namespace ThreadSafe\App;
 use Closure;
 use DateTimeImmutable;
 use Throwable;
+use ThreadSafe\Api\ApiJob;
+use ThreadSafe\Api\ApiQueue;
 use ThreadSafe\Admin\AuditLog;
 use ThreadSafe\Admin\Config;
 use ThreadSafe\Core\Exception\GuardFailed;
@@ -69,6 +71,7 @@ final class TriggerService
         private readonly ?WorkerLauncher $launcher = null,
         ?Closure $clock = null,
         private readonly ?RetentionService $retention = null,
+        private readonly ?ApiQueue $requests = null,
     ) {
         $this->clock = $clock ?? time(...);
     }
@@ -100,6 +103,7 @@ final class TriggerService
             $launcher ?? (WorkerLauncher::available() ? new WorkerLauncher($data, clock: $clock) : null),
             $clock,
             RetentionService::create($data, $clock),
+            new ApiQueue($data, $profiles, $backups, $clock ?? time(...)),
         );
     }
 
@@ -140,6 +144,14 @@ final class TriggerService
                 }
                 $exit = max($exit, $code);
             }
+            // the backups that clients of the API asked for, after the schedules (docs/PHASE19.md, decision 2)
+            while ($exit < 2 && ($job = $this->requests?->nextQueued()) !== null) {
+                $code = $this->runRequest($job, $say, $done);
+                if ($code === self::STOP) {
+                    break;
+                }
+                $exit = max($exit, $code);
+            }
             $this->hourlyRetention($say, $done);
             if ($done === []) {
                 $say('Nothing to do.', false);
@@ -150,6 +162,25 @@ final class TriggerService
         }
 
         return $exit;
+    }
+
+    // ---------------------------------------------------------------------------------------- the API
+
+    /** Starts a worker for a request that has just been queued, where this host and the configuration allow one. */
+    public function wake(): void
+    {
+        if ($this->mode !== 'ticks' && $this->launcher !== null && !Lock::isHeld($this->lockPath())) {
+            $this->launcher->start();
+        }
+    }
+
+    /**
+     * The work of one question about a requested backup: what a call of the address does, without being taken for one (no heartbeat,
+     * which says that cron works).
+     */
+    public function drive(): void
+    {
+        $this->answer();
     }
 
     // ---------------------------------------------------------------------------------------- the address
@@ -194,10 +225,11 @@ final class TriggerService
         $this->acknowledgeSkipped($plan, $say);
         $interrupted = $this->interrupted();
         $linked = $this->linkedRuns();
+        $requested = $this->requests?->nextQueued() !== null;
 
         $worker = $this->mode === 'worker' || ($this->mode === 'auto' && $this->launcher !== null);
         if ($worker && $this->launcher !== null) {
-            if ($interrupted === [] && $plan->due === []) {
+            if ($interrupted === [] && $plan->due === [] && !$requested) {
                 return ['status' => self::IDLE, 'lines' => $lines];
             }
             $why = $this->launcher->start();
@@ -219,7 +251,7 @@ final class TriggerService
             return ['status' => self::IDLE, 'lines' => [...$lines, 'no worker can be started on this host']];
         }
 
-        if ($interrupted === [] && $linked === [] && $plan->due === []) {
+        if ($interrupted === [] && $linked === [] && $plan->due === [] && !$requested && $this->requests?->runningRun() === null) {
             return ['status' => self::IDLE, 'lines' => $lines];
         }
 
@@ -242,7 +274,20 @@ final class TriggerService
             return ['status' => self::WORKING, 'lines' => [...$lines, 'another call is working']];
         }
         try {
-            $run = $linked[0] ?? $interrupted[0] ?? null;
+            // what is going is finished first; then what is due; then what was asked for
+            $run = $linked[0] ?? $interrupted[0] ?? $this->requests?->runningRun();
+            if ($run === null && $plan->due === []) {
+                $job = $this->requests?->nextQueued();
+                try {
+                    $run = $job === null ? null : $this->requests->start($job, snapshot: false);
+                } catch (GuardFailed $e) {
+                    return ['status' => self::WORKING, 'lines' => [...$lines, $e->getMessage()]];
+                }
+                if ($job === null || $run === null) {
+                    return ['status' => self::IDLE, 'lines' => $lines];
+                }
+                $this->audit->record('backup.started', self::USER, '', ['profile' => $job->profile, 'run' => $run->id, 'source' => 'request', 'client' => $job->client, 'reason' => $job->reason]);
+            }
             if ($run === null) {
                 try {
                     $run = $this->backups->startScheduled($plan->due[0]->profileId, snapshot: false);
@@ -291,7 +336,7 @@ final class TriggerService
     /** Whether, with the schedule as it is now, something is due or going. */
     private function moreToDo(): bool
     {
-        return $this->interrupted() !== [] || $this->linkedRuns() !== [] || $this->scheduler->plan($this->profiles->all(), $this->now())->due !== [];
+        return $this->interrupted() !== [] || $this->linkedRuns() !== [] || $this->requests?->nextQueued() !== null || $this->scheduler->plan($this->profiles->all(), $this->now())->due !== [];
     }
 
     // ----------------------------------------------------------------------------------------- the work
@@ -337,6 +382,37 @@ final class TriggerService
     }
 
     /**
+     * @param list<string> $done
+     */
+    private function runRequest(ApiJob $job, Closure $say, array &$done): int
+    {
+        $lock = Lock::tryAcquire($this->data . '/locks/backup.lock', 'trigger, requested backup of ' . $job->profile);
+        if ($lock === null) {
+            $say('Another backup is running; the requested backup of "' . $job->profile . '" waits for the next call.', true);
+
+            return self::STOP;
+        }
+        try {
+            try {
+                $run = $this->requests?->start($job, snapshot: true);
+            } catch (GuardFailed $e) {
+                $say('"' . $job->profile . '" waits: ' . $e->getMessage(), true);
+
+                return self::STOP;
+            }
+            if ($run === null) {
+                return 0;
+            }
+            $this->audit->record('backup.started', self::USER, '', ['profile' => $job->profile, 'run' => $run->id, 'source' => 'request', 'client' => $job->client, 'reason' => $job->reason]);
+            $say('Backing up "' . $job->profile . '" (asked for by "' . $job->client . '") ...', false);
+
+            return $this->complete($run->id, $job->profile, null, $say, $done);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
      * Works on the run to its end and tells the scheduler how it went.
      *
      * @param list<string> $done
@@ -369,6 +445,8 @@ final class TriggerService
         if ($result === null) {
             return $this->failed($run->id, $profileId, $instant, new \RuntimeException('The run ended without a result.'), $say, $done);
         }
+        $requested = $this->requests?->owns($run->id) === true;
+        $this->requests?->succeeded($run->id, $result);
         $this->backups->dismiss($run->id);
         $this->forgetFailedRuns($profileId);
         if ($instant !== null) {
@@ -376,7 +454,7 @@ final class TriggerService
         }
         $this->retentionAfter($profileId, $say);
         $name = (string) ($result['backup'] ?? '?');
-        $this->audit->record('backup.finished', self::USER, '', ['run' => $run->id, 'profile' => $profileId, 'backup' => $name, 'source' => $instant === null ? 'continued' : 'schedule']);
+        $this->audit->record('backup.finished', self::USER, '', ['run' => $run->id, 'profile' => $profileId, 'backup' => $name, 'source' => $instant !== null ? 'schedule' : ($requested ? 'request' : 'continued')]);
         $say(sprintf('Backup %s: %d file(s), status %s.', $name, (int) ($result['files'] ?? 0), (string) ($result['status'] ?? '?')), false);
         $done[] = 'backed up "' . $profileId . '"';
 
@@ -389,7 +467,8 @@ final class TriggerService
     private function failed(string $runId, string $profileId, ?DateTimeImmutable $instant, Throwable $error, Closure $say, array &$done): int
     {
         $retry = $instant !== null && $this->scheduler->failed($profileId, $instant, $this->now());
-        $this->audit->record('backup.failed', self::USER, '', ['run' => $runId, 'profile' => $profileId, 'source' => $instant === null ? 'continued' : 'schedule', 'retry' => $retry]);
+        $this->audit->record('backup.failed', self::USER, '', ['run' => $runId, 'profile' => $profileId, 'source' => $instant !== null ? 'schedule' : ($this->requests?->owns($runId) === true ? 'request' : 'continued'), 'retry' => $retry]);
+        $this->requests?->failed($runId);
         $say('The backup of "' . $profileId . '" failed: ' . ($error->getMessage() !== '' ? $error->getMessage() : $error::class)
             . ($retry ? ' It is tried again in ' . Scheduler::RETRY_MINUTES . ' minutes, if the next call is by then.' : ($instant !== null ? ' No more attempts for this scheduled time.' : '')), true);
         $done[] = 'failed "' . $profileId . '"';

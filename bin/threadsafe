@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 use ThreadSafe\Cli\AdminCommand;
+use ThreadSafe\Cli\ApiCommand;
 use ThreadSafe\Cli\Application;
 use ThreadSafe\Cli\BackupCommand;
 use ThreadSafe\Cli\BackupsCommand;
@@ -46,7 +47,7 @@ try {
     exit(2);
 }
 
-$application = new Application([new MigrateCommand(), new ProfileCommand(), new BackupCommand(), new BackupsCommand(), new VerifyCommand(), new RestoreCommand(), new CronCommand(), new RetentionCommand(), new KeysCommand(), new AdminCommand(), new DoctorCommand(), new UpdateCommand()]);
+$application = new Application([new MigrateCommand(), new ProfileCommand(), new BackupCommand(), new BackupsCommand(), new VerifyCommand(), new RestoreCommand(), new CronCommand(), new RetentionCommand(), new KeysCommand(), new AdminCommand(), new ApiCommand(), new DoctorCommand(), new UpdateCommand()]);
 
 // The CGI binary hands over no $argv if register_argc_argv is off (php.ini-production does that): read the command line from the process then.
 $arguments = CommandLine::arguments($argv ?? null, defined('THREADSAFE_SCRIPT') ? (string) constant('THREADSAFE_SCRIPT') : __FILE__);

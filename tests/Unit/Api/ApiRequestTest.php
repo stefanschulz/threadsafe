@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadSafe\Tests\Unit\Api;
+
+use PHPUnit\Framework\TestCase;
+use ThreadSafe\Admin\Config;
+use ThreadSafe\Admin\Kernel;
+use ThreadSafe\Api\ApiClient;
+use ThreadSafe\Api\ApiClientStore;
+use ThreadSafe\Api\ApiEndpoint;
+use ThreadSafe\Api\ApiQueue;
+use ThreadSafe\App\TriggerService;
+use ThreadSafe\Engine\Budget;
+use ThreadSafe\Profile\SiteProfile;
+use ThreadSafe\Tests\Support\BackupFixture;
+use ThreadSafe\Tests\Support\TempDirectory;
+use ThreadSafe\Web\AgentSignature;
+use ThreadSafe\Web\Request;
+use ThreadSafe\Web\Response;
+
+/**
+ * `request` and `status` through the kernel, with real backups made a tick at a time, and the queue worked off by the command of the trigger.
+ */
+final class ApiRequestTest extends TestCase
+{
+    use TempDirectory;
+
+    private BackupFixture $fixture;
+
+    private ApiClient $client;
+
+    /** Near the real time: the record of a run holds the real one. */
+    private int $now;
+
+    protected function setUp(): void
+    {
+        $this->now = time();
+        $this->fixture = new BackupFixture($this->tempDirectory());
+        $this->client = (new ApiClientStore($this->fixture->data . '/api-clients.json'))->add('threadcare', ['blog'], '');
+        Config::defaults()->with('cron.mode', 'ticks')->save($this->fixture->data . '/config.json');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->cleanUpTempDirectories();
+    }
+
+    /**
+     * @param array<string, mixed>|null $body
+     *
+     * @return array{int, array<string, mixed>}
+     */
+    private function call(string $uri, ?array $body = null, ?ApiClient $client = null): array
+    {
+        $client ??= $this->client;
+        $method = $body === null ? 'GET' : 'POST';
+        $text = $body === null ? '' : (string) json_encode($body);
+        $path = (string) parse_url($uri, PHP_URL_PATH);
+        $query = str_contains($uri, '?job=') ? ['job' => substr($uri, strpos($uri, '?job=') + 5)] : [];
+        $headers = [ApiEndpoint::HEADER_CLIENT => $client->name] + AgentSignature::headers($client->secret, $method, $uri, $text, $this->now);
+        $kernel = new Kernel($this->fixture->data, '', fn (): int => $this->now, static fn (): Budget => new Budget(0.0));
+        $response = $kernel->handle(new Request(
+            method: $method,
+            query: $query,
+            https: true,
+            path: $path,
+            headers: array_change_key_case($headers),
+            uri: $uri,
+            body: $text,
+        ));
+        $data = json_decode($response->body, true);
+        self::assertIsArray($data, $response->body);
+
+        return [$response->status, $data];
+    }
+
+    /** @return array<string, mixed> */
+    private function ask(string $requestId = 'r1', ?int $maxAge = null): array
+    {
+        [$status, $job] = $this->call('/api/request', ['profile' => 'blog', 'requestId' => $requestId, 'reason' => "before update:\nakismet"] + ($maxAge === null ? [] : ['maxAge' => $maxAge]));
+        self::assertSame(200, $status, (string) json_encode($job));
+
+        return $job;
+    }
+
+    /**
+     * Asks until the job has ended.
+     *
+     * @param array<string, mixed> $job
+     *
+     * @return array<string, mixed>
+     */
+    private function follow(array $job): array
+    {
+        for ($i = 0; $i < 200 && in_array($job['state'], ['queued', 'running'], true); $i++) {
+            $this->now += 1;
+            [$status, $job] = $this->call('/api/status?job=' . $job['job']);
+            self::assertSame(200, $status);
+        }
+
+        return $job;
+    }
+
+    public function testARequestedBackupIsMadeByTheQuestionsAboutIt(): void
+    {
+        $queued = $this->ask();
+        self::assertSame(['queued', 'blog', 'r1'], [$queued['state'], $queued['profile'], $queued['requestId']]);
+        self::assertSame($queued['job'], $this->ask()['job'], 'the same request id queues once');
+
+        [, $first] = $this->call('/api/status?job=' . $queued['job']);
+        self::assertSame('running', $first['state']);
+        [$status, $refused] = $this->call('/api/request', ['profile' => 'blog', 'requestId' => 'r2']);
+        self::assertSame([409, 'open-request'], [$status, $refused['error']]);
+
+        $done = $this->follow($first);
+        self::assertSame('done', $done['state'], (string) json_encode($done));
+        self::assertContains($done['backup']['status'], ['ok', 'ok-with-warnings', 'unverified']);
+        self::assertFalse($done['backup']['encrypted']);
+        self::assertGreaterThan(0, $done['backup']['size']);
+        self::assertSame('profiles/blog/backups/' . $done['backup']['name'], $done['backup']['page']);
+        self::assertFileExists($this->fixture->storageDirectory . '/' . $done['backup']['name'] . '.json');
+        self::assertSame([], $this->fixture->runs->all('backup'), 'the record of the run is gone');
+        $audit = (string) file_get_contents($this->fixture->data . '/audit.log');
+        self::assertStringContainsString('"reason":"before update: akismet"', $audit);
+        self::assertStringContainsString('"source":"request"', $audit);
+    }
+
+    public function testOneBackupAnHourAndAYoungOneIsAnswered(): void
+    {
+        $done = $this->follow($this->ask());
+
+        [$status, $refused] = $this->call('/api/request', ['profile' => 'blog', 'requestId' => 'r2']);
+        self::assertSame([429, 'too-soon'], [$status, $refused['error']]);
+        self::assertGreaterThan(3500, $refused['retryAfter']);
+
+        $answered = $this->ask('r3', maxAge: 3600);
+        self::assertSame(['done', $done['backup']['name']], [$answered['state'], $answered['backup']['name']]);
+        self::assertNotSame($done['job'], $answered['job']);
+
+        $this->now += ApiQueue::PAUSE;
+        self::assertSame('queued', $this->ask('r4', maxAge: 60)['state'], 'older than asked for: a new one is made, and the hour is over');
+    }
+
+    public function testAFailedBackupDoesNotUseUpTheHour(): void
+    {
+        $this->fixture->profiles->save(SiteProfile::fromArray(['id' => 'blog', 'type' => 'generic', 'path' => $this->fixture->site . '-gone', 'storage' => $this->fixture->storageDirectory]));
+
+        $log = (string) ini_set('error_log', $this->tempDirectory() . '/php.log');
+        try {
+            $failed = $this->follow($this->ask());
+        } finally {
+            ini_set('error_log', $log);
+        }
+
+        self::assertSame(['failed', 'failed'], [$failed['state'], $failed['error']], (string) json_encode($failed));
+        self::assertSame('queued', $this->ask('r2')['state']);
+    }
+
+    public function testTheCommandOfTheTriggerWorksOffTheQueue(): void
+    {
+        $queued = $this->ask();
+
+        $lines = [];
+        $exit = TriggerService::create($this->fixture->data, fn (): int => $this->now)->work(static function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+
+        self::assertSame(0, $exit, implode("\n", $lines));
+        [, $done] = $this->call('/api/status?job=' . $queued['job']);
+        self::assertSame('done', $done['state'], implode("\n", $lines));
+    }
+
+    public function testAScheduleThatIsDueGoesBeforeARequest(): void
+    {
+        Config::defaults()->with('cron.mode', 'ticks')->with('schedule.timezone', 'UTC')->save($this->fixture->data . '/config.json');
+        $this->fixture->profiles->save(SiteProfile::fromArray(['id' => 'blog', 'type' => 'generic', 'path' => $this->fixture->site,
+            'storage' => $this->fixture->storageDirectory, 'schedule' => ['every' => 'day', 'at' => gmdate('H:i', $this->now + 120)]]));
+        TriggerService::create($this->fixture->data, fn (): int => $this->now)->call(); // the schedule is seen before it is due
+        $this->now += 300;
+        $queued = $this->ask();
+
+        [, $first] = $this->call('/api/status?job=' . $queued['job']);
+
+        self::assertSame('queued', $first['state'], 'the call worked on the backup of the schedule');
+        $done = $this->follow($first);
+        self::assertSame('done', $done['state'], (string) json_encode($done));
+        self::assertStringContainsString('"source":"schedule"', (string) file_get_contents($this->fixture->data . '/audit.log'));
+    }
+
+    public function testAJobBelongsToItsClient(): void
+    {
+        $queued = $this->ask();
+        $other = (new ApiClientStore($this->fixture->data . '/api-clients.json'))->add('other', ['blog'], '');
+
+        [$status, $answer] = $this->call('/api/status?job=' . $queued['job'], client: $other);
+
+        self::assertSame([404, 'unknown-job'], [$status, $answer['error']]);
+    }
+
+    public function testWhatIsNotAcceptedSaysWhy(): void
+    {
+        [$status, $answer] = $this->call('/api/request', ['profile' => 'shop', 'requestId' => 'r1']);
+        self::assertSame([404, 'unknown-profile'], [$status, $answer['error']]);
+        foreach ([[], ['profile' => 'blog'], ['profile' => 'blog', 'requestId' => 'a b'], ['profile' => 'blog', 'requestId' => 'r', 'maxAge' => '5']] as $body) {
+            [$status, $answer] = $this->call('/api/request', $body);
+            self::assertSame([400, 'bad-request'], [$status, $answer['error']]);
+        }
+    }
+
+    public function testARequestThatNobodyAsksAboutIsDropped(): void
+    {
+        $queued = $this->ask();
+
+        $this->now += ApiQueue::DROP_AFTER + 1;
+        [, $answer] = $this->call('/api/status?job=' . $queued['job']);
+
+        self::assertSame(['failed', 'not-started'], [$answer['state'], $answer['error']]);
+    }
+}

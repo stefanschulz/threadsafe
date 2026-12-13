@@ -178,6 +178,16 @@ final class BackupService
     }
 
     /**
+     * Starts a backup that a client of the API asked for (docs/PHASE19.md 3.3): as the trigger does, but not by the schedule.
+     *
+     * @throws GuardFailed another backup is active, or there is no such profile
+     */
+    public function startRequested(string $profileId, bool $snapshot): Run
+    {
+        return $this->start($profileId, false, $snapshot, web: !$snapshot, source: 'manual');
+    }
+
+    /**
      * @throws GuardFailed another backup is active, or there is no such profile
      */
     private function start(string $profileId, bool $force, bool $snapshot, bool $web, string $source, string $passphrase = ''): Run
