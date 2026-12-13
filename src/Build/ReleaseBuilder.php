@@ -32,7 +32,7 @@ final class ReleaseBuilder
     private const array FILES = ['composer.json', 'LICENSE', 'README.md', 'CHANGELOG.md', 'INSTALL.md'];
 
     /** The documents of `docs/` that a user reads. */
-    private const array DOCS = ['BACKUP.md', 'ENCRYPTION.md', 'JOOMLA.md', 'MIGRATE.md', 'RESTORE.md', 'SCHEDULE.md', 'WEB.md'];
+    private const array DOCS = ['API.md', 'BACKUP.md', 'ENCRYPTION.md', 'JOOMLA.md', 'MIGRATE.md', 'RESTORE.md', 'SCHEDULE.md', 'WEB.md'];
 
     private const string VERSION_FILE = 'src/Core/Version.php';
 

@@ -62,6 +62,7 @@ Passwords are never options of a command, only `--...-file` or the environment. 
 - [docs/BACKUP.md](docs/BACKUP.md): profiles, backup commands, the archive, taking a backup apart by hand, `threadsafe-backup.php` for a site without ThreadSafe
 - [docs/RESTORE.md](docs/RESTORE.md): restoring with the wizard or the command, checks, limits
 - [docs/SCHEDULE.md](docs/SCHEDULE.md): schedules, the trigger, retention
+- [docs/API.md](docs/API.md): another program asks for a backup, for example before it updates a site
 - [docs/ENCRYPTION.md](docs/ENCRYPTION.md): keys, passphrases, what is protected
 - [docs/MIGRATE.md](docs/MIGRATE.md): reference of `migrate` (request, report, journal, exit codes, dev mode, module rules, all website types)
 - [docs/JOOMLA.md](docs/JOOMLA.md) and [docs/WORDPRESS.md](docs/WORDPRESS.md): what is special about these types

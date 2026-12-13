@@ -273,7 +273,7 @@ What `threadsafe-restore.php` then does, what it checks and refuses, and how to 
 
 ### The System page
 
-The page has five **sections**, side by side under the title; one is shown at a time. They are links (`/system`, `/system?tab=cron`, `/system?tab=settings`, `/system?tab=update`, `/system?tab=activity`), so the choice is in the address and works without script.
+The page has six **sections**, side by side under the title; one is shown at a time. They are links (`/system`, `/system?tab=cron`, `/system?tab=settings`, `/system?tab=update`, `/system?tab=api`, `/system?tab=activity`), so the choice is in the address and works without script.
 
 **General** - what is known about the installation:
 
@@ -288,6 +288,8 @@ The page has five **sections**, side by side under the title; one is shown at a 
 **Update** - for an installation from a release (made by the installer, `threadsafe-install.php`): the installed version, the upload of a newer package with the SHA-256 from its release page, the update in steps with a progress bar, and a button that goes back to the previous release. See the next chapter. An installation from a clone is told to use `git pull` and `composer install`.
 
 **Activity** - the audit log, the last 50 events; the button *See more* under the last five events on the dashboard leads straight to it (`/system?tab=activity`).
+
+**API** - the programs that may ask for a backup of some profiles: make a client (its pairing string is shown once) and remove it. Backups made that way are marked "(on request)" in the list, with the client and the reason it gave. See [API.md](API.md).
 
 ### Updating
 
@@ -339,6 +341,7 @@ The four rows from `schedule.timezone` on are for the scheduled backups ([BACKUP
 - A strict content security policy (no inline script or style, no other origin), no framing, no caching of pages.
 - The storage is never served by path; a download needs the token of your session.
 - Files that are not meant for the web are closed by the document root or by `.htaccess`; the System page tests it from your browser.
+- The [API](API.md) does not exist until a client is made; a client can ask for backups and hold them, never read them.
 - **A compromised interface can read every site on the server.** Run it behind https, keep the web server's user unprivileged, consider an additional HTTP authentication in front, and switch it off (`admin disable`) when you do not need it. The command line is the preferred way for anything automated.
 
 ## When something does not work

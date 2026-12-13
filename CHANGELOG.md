@@ -4,6 +4,13 @@ All notable changes of ThreadSafe. The format follows [Keep a Changelog](https:/
 [semantic](https://semver.org/). A tag `vX.Y.Z` makes a release only if this file has a section `## [X.Y.Z]` with notes: they are the text
 of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
+## [Unreleased]
+
+### Added
+
+- **A backup on request** (phase 19): another program, for example one that updates sites, can ask for a backup of a site and wait for it. It gets a *client* (**System > API** or `threadsafe api client add`) for the profiles you choose, and can request, follow, hold and release backups; it cannot download, delete, restore or change anything. Without a client the addresses do not exist. See [docs/API.md](docs/API.md).
+- **Requested backups have their own retention:** they do not count towards `keep`, and at most 3 of them stay (`profile edit --keep-requested=N`), also for a profile without retention rules.
+
 ## [1.4.0] - 2026-12-12
 
 **The Joomla component of the connector** (phase 17) and **passkeys after a Joomla restore** (phase 18), with a new logo. It builds on 1.3.0. Field test on one real Joomla 6 site on PHP 8.4: the agent paired (behind HTProtect), a backup checked in full with the secret key, a restore under another host name; the findings are fixed. Not tried: Joomla 5 on PHP 8.4, a web server that ignores `.htaccess`, a site of someone else's.
