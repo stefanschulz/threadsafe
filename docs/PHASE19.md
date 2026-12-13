@@ -1,6 +1,6 @@
 # Phase 19 - A backup on request: the interface for an update companion
 
-Status: **in the build (the owner said to start on 2026-12-13; concept of 2026-12-11). Work packages 1 to 5 are built; the Docker proof (6) and the documentation (7) are open.** The decisions are settled (section 7, 2026-12-13).
+Status: **in the build (the owner said to start on 2026-12-13; concept of 2026-12-11). Work packages 1 to 6 are built and proven in Docker; the documentation (7) is open.** The decisions are settled (section 7, 2026-12-13).
 
 ## 1. Goal and why
 
@@ -122,6 +122,8 @@ The work is done by `App\TriggerService`, so there is one place that runs backup
 **Work package 4, as built** (2026-12-13): a requested backup has the source `request` in its sidecar file (for a remote profile ThreadSafe writes it after the fetch). Retention: such backups do not count towards `keep`; `retention.keepRequested` (default 3, `profile edit --keep-requested=N`, no field in the web forms yet, which keep it) limits them; `maxAgeDays` and `maxBytes` apply to all. The limit of the requested ones also applies to a profile without any rules, and then without a go-ahead, after each backup; it removes no other backup and no leftovers. `POST api/hold` and `api/release` with `{"profile", "backup"}` answer `profile`, `backup`, `held`, `pinned`; refusals: `unknown-backup` (404), `not-yours` (403), `hold-limit` (409: three held backups of a profile, all clients together). Who holds is in `data/api-holds.json` (`Api\ApiHolds`, `ApiHolding`): a release keeps the pin while another client holds, or if a person pinned it before or afterwards; unpinning by a person ends the holds; `api client remove` releases what the client held. A client can hold what a job of its own names, so for as long as the job is kept (30 days).
 
 **Work package 5, as built** (2026-12-13): the section *API* of the System page (`Admin\ApiClientController`): the clients, a form for a new one (name, profiles, the address, prefilled from the request), the pairing string shown once, and removal. The list of backups marks a requested one "(on request)" with the client and the reason; both come from the job, so they are gone after 30 days while the mark stays. The page of a backup names "a program, through the API". A worker that a request or a `status` call started gets `THREADSAFE_REQUESTED=1` and notes no heartbeat, so the System page does not take it for a working crontab. Looked at in a browser (dark scheme only; the contrast audit was not run).
+
+**Work package 6, as built** (2026-12-13): `tests/Integration/ApiStackTest.php` (group `api`, phase 4k of `run.sh`). The test is the client: signed calls to the service `web` (Apache, 5 s / 64 MB), for a local profile (a directory and the database of the seeded shop) and a remote one (the agent of the backup tool on the seeded WordPress 7, installed, paired and removed by the test), each with a worker and in ticks: `profiles`, a wrong secret, `request`, the same `requestId` again, `status` until done, the source `request`, no heartbeat, `hold`, `release`, and `maxAge`. Green on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8, the test class alone; the whole `run.sh` was not run with it.
 
 ## 5. Tests
 

@@ -52,6 +52,8 @@ tests/stack/run.sh            # seed → clone → PHPUnit phase 1 (incl. the mi
                               # installer of Joomla, its page sets the key and pairs the agent, the central side makes a backup through it and opens it with `age`, the door is all that
                               # the web server hands out of the component, the switch of the agent keeps the pairing, an update keeps the pairing and the archives, a removal leaves the
                               # archives, and on PHP 8.3 the door answers nothing, `docs/PHASE17.md` 5)
+                              # → phase 4k (group `api`: the test is a client of the API and requests a backup from the web interface, of a local and of a remote profile,
+                              # with a worker and in ticks, `docs/PHASE19.md`)
 tests/stack/cross.sh          # backups across the two kinds of database server (MySQL 8.4 -> MariaDB and back), needs the source seeded on both
 ```
 

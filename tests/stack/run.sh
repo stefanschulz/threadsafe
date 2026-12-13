@@ -27,6 +27,8 @@
 #      through its wizard; the central side (the tools container: the command line and the real classes with curl) makes a backup through the agent in many requests, fetches the parts with
 #      the SHA-256 of the list (one cut in half and resumed with Range, Apache answers 206), the site keeps its newest backup, the real `age` tool opens it and `threadsafe restore` puts it
 #      into a copy whose tables equal the live site's; a stranger, a wrong secret and a replayed request get nothing. It leaves the site as it found it.
+#   4k. phase 4k: a backup on request (group "api"): a signed client asks the web service for a backup, follows and holds it; local and remote profile,
+#       worker and ticks (docs/PHASE19.md, work package 6)
 #   7. phase five: disaster recovery (groups "disaster-prepare" and "disaster-restore"): the working target shop is backed up, the
 #      target's containers and volumes are DESTROYED and made again empty on the same address, threadsafe-restore.php is uploaded into the
 #      empty web directory and the wizard (served by the target's own Apache, with limits of 5 seconds and 64 MB) brings the shop
@@ -77,7 +79,7 @@ phpunit() {
 }
 
 log "Integration tests, phase 1: baseline, steps, migration of the clone"
-phpunit --exclude-group after-migration --exclude-group dev-migration --exclude-group backup-roundtrip --exclude-group disaster-prepare --exclude-group disaster-restore --exclude-group cross-server --exclude-group restore-variant --exclude-group web-ui --exclude-group trigger --exclude-group encryption --exclude-group backup-tool --exclude-group agent --exclude-group joomla --exclude-group joomla-passkeys --exclude-group fresh --exclude-group wordpress --exclude-group wordpress-disaster-prepare --exclude-group wordpress-disaster-restore --exclude-group wordpress-plugins "$@"
+phpunit --exclude-group after-migration --exclude-group dev-migration --exclude-group backup-roundtrip --exclude-group disaster-prepare --exclude-group disaster-restore --exclude-group cross-server --exclude-group restore-variant --exclude-group web-ui --exclude-group trigger --exclude-group encryption --exclude-group backup-tool --exclude-group agent --exclude-group api --exclude-group joomla --exclude-group joomla-passkeys --exclude-group fresh --exclude-group wordpress --exclude-group wordpress-disaster-prepare --exclude-group wordpress-disaster-restore --exclude-group wordpress-plugins "$@"
 
 "$STACK_DIR/oracle.sh" target
 
@@ -114,6 +116,9 @@ log "Integration tests, phase 4f: the agent of the backup tool on WordPress 7 (A
 dc up -d wordpress7 >/dev/null
 wait_http "http://localhost:${WORDPRESS7_PORT:-8197}/" "localhost:${WORDPRESS7_PORT:-8197}" 120
 phpunit --group agent "$@"
+
+log "Integration tests, phase 4k: a backup on request: a signed client of the API, behind Apache with 5 s / 64 MB, a local and a remote profile, with a worker and in ticks"
+phpunit --group api "$@"
 
 log "Integration tests, phase 4g: the WordPress plugin threadsafe-connector on WordPress 7 (Apache, 5 s / 64 MB): installed and activated with WP-CLI, set up and paired on its page, a backup through it, off and on, an update, an uninstall, and a door on PHP 8.1"
 phpunit --group connector "$@"
