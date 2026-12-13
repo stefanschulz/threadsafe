@@ -22,6 +22,9 @@ final class WorkerLauncher
     /** Seconds in which no second worker is started. */
     public const int PAUSE = 30;
 
+    /** Set for a worker that the API started: it notes no heartbeat, which says that something calls the trigger. */
+    public const string REQUESTED = 'THREADSAFE_REQUESTED';
+
     /** @var Closure(string): bool */
     private readonly Closure $shell;
 
@@ -48,7 +51,7 @@ final class WorkerLauncher
     /**
      * @return string|null null if a worker was started; otherwise why not
      */
-    public function start(): ?string
+    public function start(bool $requested = false): ?string
     {
         $php = $this->php ?? PhpBinary::cli();
         if ($php === null || DIRECTORY_SEPARATOR !== '/') {
@@ -64,7 +67,7 @@ final class WorkerLauncher
         }
         @touch($marker, $now);
 
-        if (!($this->shell)($this->command($php))) {
+        if (!($this->shell)($this->command($php, $requested))) {
             return 'the process could not be started';
         }
 
@@ -72,11 +75,11 @@ final class WorkerLauncher
     }
 
     /** The shell command that starts the worker; public for the tests. */
-    public function command(string $php): string
+    public function command(string $php, bool $requested = false): string
     {
         $setsid = self::hasSetsid() ? 'setsid ' : '';
 
-        return 'env -i PATH=/usr/local/bin:/usr/bin:/bin THREADSAFE_DATA=' . escapeshellarg($this->data) . ' ' . $setsid . 'nohup ' . escapeshellarg($php) . ' -q '
+        return 'env -i PATH=/usr/local/bin:/usr/bin:/bin THREADSAFE_DATA=' . escapeshellarg($this->data) . ($requested ? ' ' . self::REQUESTED . '=1' : '') . ' ' . $setsid . 'nohup ' . escapeshellarg($php) . ' -q '
             . escapeshellarg(Paths::cli()) . ' cron --quiet < /dev/null > ' . escapeshellarg($this->data . '/cron-worker.log') . ' 2>&1 &';
     }
 

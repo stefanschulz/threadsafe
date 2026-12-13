@@ -213,7 +213,7 @@ footer { width: 100%; max-width: 64rem; margin: 0 auto; padding: 1rem; color: va
 .field { margin: 0.9rem 0; }
 .field label { display: block; margin-bottom: 0.25rem; font-weight: 600; }
 .field.check label { font-weight: 400; }
-input[type="text"], input[type="password"], select, textarea {
+input[type="text"], input[type="password"], input[type="url"], select, textarea {
   width: 100%;
   padding: 0.55rem 0.6rem;
   font: inherit;
@@ -222,7 +222,7 @@ input[type="text"], input[type="password"], select, textarea {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
 }
-input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus { border-color: var(--brass); }
+input[type="text"]:focus, input[type="password"]:focus, input[type="url"]:focus, select:focus, textarea:focus { border-color: var(--brass); }
 input[type="checkbox"] { accent-color: var(--brass-fill); }
 ::placeholder { color: var(--text-faint); opacity: 1; }
 

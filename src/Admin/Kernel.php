@@ -225,6 +225,9 @@ final class Kernel
         $router->add('GET', '/system', $system->index(...));
         $router->add('POST', '/system/settings', $system->save(...));
         $router->add('POST', '/system/cron-secret', $system->cronSecret(...));
+        $apiClients = new ApiClientController($services);
+        $router->add('POST', '/system/api/add', $apiClients->add(...));
+        $router->add('POST', '/system/api/remove', $apiClients->remove(...));
         $update = new UpdateController($services);
         $router->add('POST', '/system/update/upload', $update->upload(...));
         $router->add('POST', '/system/update/start', $update->start(...));

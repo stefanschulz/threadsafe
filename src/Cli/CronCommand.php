@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadSafe\Cli;
 
+use ThreadSafe\App\WorkerLauncher;
 use ThreadSafe\Admin\ConfigException;
 use ThreadSafe\App\TriggerService;
 use ThreadSafe\Core\Exception\GuardFailed;
@@ -58,6 +59,6 @@ final class CronCommand implements Command
 
         return ExitCode::from($trigger->work(static function (string $line, bool $problem) use ($output): void {
             $problem ? $output->error($line) : $output->writeln($line);
-        }));
+        }, getenv(WorkerLauncher::REQUESTED) !== '1'));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadSafe\Admin;
 
 use Throwable;
+use ThreadSafe\Api\ApiJobStore;
 use ThreadSafe\Api\ApiHolds;
 use ThreadSafe\Api\ApiException;
 use ThreadSafe\App\CatalogService;
@@ -112,7 +113,25 @@ final class CatalogController
         $word = $entry->label();
         $text = ['ok' => 'ok', 'ok-with-warnings' => 'ok, with warnings', 'unverified' => 'not checked', 'faulty' => 'FAULTY', 'incomplete' => 'INCOMPLETE', 'unfinished' => 'unfinished', 'unknown' => 'unknown'][$word] ?? $word;
 
-        return '<strong>' . Html::e($text) . '</strong>' . ($entry->sidecar !== null && $entry->sidecar->pinned ? ' (pinned)' : '') . ($entry->sidecar?->encryption !== null ? ' (encrypted)' : '') . ($entry->problem !== null ? '<br><span class="hint">' . Html::e($entry->problem) . '</span>' : '');
+        return '<strong>' . Html::e($text) . '</strong>' . ($entry->sidecar !== null && $entry->sidecar->pinned ? ' (pinned)' : '') . ($entry->sidecar?->encryption !== null ? ' (encrypted)' : '') . ($entry->sidecar?->source === 'request' ? $this->requestedWhy($entry->name->base()) : '') . ($entry->problem !== null ? '<br><span class="hint">' . Html::e($entry->problem) . '</span>' : '');
+    }
+
+    /** "(on request)" and the reason the client gave, for as long as its job is kept. */
+    private function requestedWhy(string $backup): string
+    {
+        $text = ' (on request)';
+        try {
+            foreach ((new ApiJobStore($this->services->data . '/api-jobs.json'))->all() as $job) {
+                // the job that made it, not one that was only answered with it
+                if ($job->made && ($job->backup['name'] ?? null) === $backup) {
+                    return $text . '<br><span class="hint">' . Html::e($job->client . ($job->reason === '' ? '' : ': ' . $job->reason)) . '</span>';
+                }
+            }
+        } catch (ApiException) {
+            // the list of backups does not depend on that file
+        }
+
+        return $text;
     }
 
     private function rowActions(Context $context, string $profileId, BackupEntry $entry): string

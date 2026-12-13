@@ -116,13 +116,17 @@ final class TriggerService
      *
      * @return int 0 nothing went wrong, 2 something was refused, 3 a backup failed
      */
-    public function work(Closure $say): int
+    public function work(Closure $say, bool $heartbeat = true): int
     {
-        $this->heartbeat->record(Heartbeat::CLI, 'called', ($this->clock)());
+        if ($heartbeat) {
+            $this->heartbeat->record(Heartbeat::CLI, 'called', ($this->clock)());
+        }
         $lock = Lock::tryAcquire($this->lockPath(), 'trigger, pid ' . getmypid());
         if ($lock === null) {
             $say('Another trigger is working (' . (Lock::holder($this->lockPath()) ?? 'holder unknown') . '); nothing to do.', false);
-            $this->heartbeat->record(Heartbeat::CLI, 'another trigger was working', ($this->clock)());
+            if ($heartbeat) {
+                $this->heartbeat->record(Heartbeat::CLI, 'another trigger was working', ($this->clock)());
+            }
 
             return 0;
         }
@@ -157,7 +161,9 @@ final class TriggerService
                 $say('Nothing to do.', false);
             }
         } finally {
-            $this->heartbeat->record(Heartbeat::CLI, $done === [] ? 'nothing to do' : implode('; ', $done), ($this->clock)());
+            if ($heartbeat) {
+                $this->heartbeat->record(Heartbeat::CLI, $done === [] ? 'nothing to do' : implode('; ', $done), ($this->clock)());
+            }
             $lock->release();
         }
 
@@ -170,7 +176,7 @@ final class TriggerService
     public function wake(): void
     {
         if ($this->mode !== 'ticks' && $this->launcher !== null && !Lock::isHeld($this->lockPath())) {
-            $this->launcher->start();
+            $this->launcher->start(requested: true);
         }
     }
 
@@ -180,7 +186,7 @@ final class TriggerService
      */
     public function drive(): void
     {
-        $this->answer();
+        $this->answer(requested: true);
     }
 
     // ---------------------------------------------------------------------------------------- the address
@@ -211,7 +217,7 @@ final class TriggerService
     /**
      * @return array{status: string, lines: list<string>}
      */
-    private function answer(): array
+    private function answer(bool $requested = false): array
     {
         if (Lock::isHeld($this->lockPath())) {
             return ['status' => self::WORKING, 'lines' => ['a worker is running']];
@@ -232,7 +238,7 @@ final class TriggerService
             if ($interrupted === [] && $plan->due === [] && !$requested) {
                 return ['status' => self::IDLE, 'lines' => $lines];
             }
-            $why = $this->launcher->start();
+            $why = $this->launcher->start($requested);
             if ($why === null) {
                 $this->audit->record('trigger.worker', self::USER, '', ['interrupted' => count($interrupted), 'due' => count($plan->due)]);
 
