@@ -259,7 +259,8 @@ final class TriggerStackTest extends IntegrationTestCase
         $killed = false;
         for ($i = 0; $i < 600 && !$killed; ++$i) {
             usleep(100000);
-            if (glob($storage . '/.work-*/*') !== [] && glob($storage . '/.work-*/*') !== false) {
+            // a file of the dump, not only the work directory: the first tick makes that before the state that names the backup is saved
+            if ((glob($storage . '/.work-*/db/*') ?: []) !== []) {
                 proc_terminate($process, 9);
                 $killed = true;
             }
