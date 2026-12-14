@@ -1,6 +1,6 @@
 # Phase 19 - A backup on request: the interface for an update companion
 
-Status: **in the build (the owner said to start on 2026-12-13; concept of 2026-12-11). All seven work packages are built and proven in Docker; it is not released, and ThreadCare has not called it yet.** The decisions are settled (section 7, 2026-12-13).
+Status: **in the build (the owner said to start on 2026-12-13; concept of 2026-12-11). All seven work packages are built and proven in Docker; it is released as 1.5.0 (prepared 2026-12-14), and ThreadCare has not called it yet.** The decisions are settled (section 7, 2026-12-13).
 
 ## 1. Goal and why
 

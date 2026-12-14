@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-14
+
+**A backup on request** (phase 19): a small API for another program, such as one that updates sites and wants a backup first. It builds on 1.4.0. Nothing changes for an installation that makes no client. Proven in Docker on three database servers, with a local and a remote profile. Not tried: with a real client application, on a real host; the new section of the System page was looked at in the dark scheme only.
+
 ### Added
 
 - **A backup on request** (phase 19): another program, for example one that updates sites, can ask for a backup of a site and wait for it. It gets a *client* (**System > API** or `threadsafe api client add`) for the profiles you choose, and can request, follow, hold and release backups; it cannot download, delete, restore or change anything. Without a client the addresses do not exist. See [docs/API.md](docs/API.md).
