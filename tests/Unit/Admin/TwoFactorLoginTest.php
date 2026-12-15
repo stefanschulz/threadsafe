@@ -149,10 +149,10 @@ final class TwoFactorLoginTest extends TestCase
         self::assertSame(303, $answer->status);
         self::assertSame('/', $answer->header('Location'));
         self::assertNotSame($waiting, $this->browser->cookie);
-        self::assertSame(200, $this->browser->get('/profiles')->status);
+        self::assertSame(200, $this->browser->get('/')->status);
         $full = $this->browser->cookie;
         $this->browser->cookie = $waiting;
-        self::assertSame(303, $this->browser->get('/profiles')->status, 'the session of the first step opens nothing');
+        self::assertSame(303, $this->browser->get('/')->status, 'the session of the first step opens nothing');
         $this->browser->cookie = $full;
         self::assertStringContainsString('"event":"login"', $this->audit());
         self::assertStringContainsString('"mfa":"totp"', $this->audit());

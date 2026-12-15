@@ -64,90 +64,70 @@ final class ProfilePagesTest extends TestCase
         self::assertSame(303, $response->status, $response->body);
     }
 
-    public function testTheListStartsEmptyAndOffersToCreateOne(): void
+    public function testTheOldAddressOfTheListLeadsToTheDashboard(): void
     {
         $page = $this->browser->get('/profiles');
 
+        self::assertSame(303, $page->status);
+        self::assertSame('/', $page->header('Location'));
+        self::assertStringNotContainsString('title="Profiles"', $this->browser->get('/')->body, 'the menu has no entry for the list any more');
+    }
+
+    public function testTheDashboardStartsEmptyAndOffersTwoWaysToCreateASite(): void
+    {
+        $page = $this->browser->get('/');
+
         self::assertSame(200, $page->status);
-        self::assertStringContainsString('There are no site profiles yet', $page->body);
-        self::assertStringContainsString('<a class="card new" href="/new-profile">', $page->body, 'the empty tile of the dashboard');
-        self::assertStringContainsString('<div class="page-actions"><a class="button" href="/new-profile">New profile</a> <a class="button secondary" href="/new-remote-profile">New site with an agent</a></div>', $page->body, 'the buttons stand at the right of the title');
-        self::assertStringContainsString('title="Profiles" aria-current="page"', $page->body, 'the navigation marks the page');
+        self::assertStringContainsString('There are no sites yet', $page->body);
+        self::assertStringContainsString('<a class="card new" href="/new-profile">', $page->body, 'the empty tiles of the first site');
+        self::assertStringContainsString('<a class="card new" href="/new-remote-profile">', $page->body);
+        self::assertStringContainsString('<div class="page-actions"><a class="button" href="/new-profile">New profile</a> <a class="button secondary" href="/new-remote-profile">New site with an agent</a></div>', $page->body);
     }
 
-    public function testEachProfileIsACardWithItsPathsAndOptions(): void
-    {
-        $this->create();
-        $this->store()->save($this->store()->load('blog')->with([
-            'schedule' => ['every' => 'day', 'at' => '03:30'],
-            'retention' => ['keep' => 14, 'maxAgeDays' => 30],
-            'encryption' => ['recipients' => [AgeKeys::generate()['public']]],
-        ]));
-
-        $page = $this->browser->get('/profiles')->body;
-
-        self::assertStringContainsString('<article class="card profile"><header><div class="card-title"><h2>My Blog</h2>', $page);
-        self::assertStringContainsString('<span class="badge">Other website</span>', $page, 'the title of the type, not its id');
-        self::assertStringContainsString('<dt>Site</dt><dd><code class="path">' . str_replace('/', '/<wbr>', $this->base . '/my-site') . '</code></dd>', $page, 'a path may break after a slash');
-        self::assertStringContainsString('<dt>Backups</dt><dd><code class="path">' . str_replace('/', '/<wbr>', $this->base . '/storage/blog') . '</code></dd>', $page);
-        // the options have an icon in place of the label, with a tooltip and a name for a screen reader
-        self::assertMatchesRegularExpression('~<dt title="Schedule"><svg class="icon"[^>]*>.*?</svg><span class="visually-hidden">Schedule</span></dt><dd>Every day at 03:30</dd>~', $page);
-        self::assertMatchesRegularExpression('~<dt title="Retention"><svg.*?<span class="visually-hidden">Retention</span></dt><dd>keeps the last 14, up to 30 days</dd>~', $page);
-        self::assertMatchesRegularExpression('~<dt title="Encryption"><svg.*?<span class="visually-hidden">Encryption</span></dt><dd>Encrypted</dd>~', $page);
-        self::assertStringNotContainsString('<table', $page);
-        self::assertStringNotContainsString('/profiles/blog/backup', $page, 'backing up is done from the dashboard and the page of the profile');
-        self::assertStringNotContainsString('Last backup', $page, 'the state of the backups is on the dashboard');
-    }
-
-    public function testTheWayToTheProfileAndToTheFormAreTwoIconButtonsWithNames(): void
+    public function testWithSitesThereIsNoTileButTheButtonsStayAtTheTop(): void
     {
         $this->create();
 
-        $page = $this->browser->get('/profiles')->body;
+        $page = $this->browser->get('/')->body;
 
-        self::assertMatchesRegularExpression('~<a class="icon-button" href="/profiles/blog" title="View profile" aria-label="View profile My Blog"><svg class="icon"~', $page);
-        self::assertMatchesRegularExpression('~<a class="icon-button" href="/profiles/blog/edit" title="Edit profile" aria-label="Edit profile My Blog"><svg class="icon"~', $page);
-        self::assertLessThan(strpos($page, 'href="/profiles/blog/edit"'), strpos($page, 'href="/profiles/blog"'), 'the eye stands left of the pencil');
+        self::assertStringNotContainsString('class="card new"', $page, 'the tile would sit behind the last card');
+        self::assertStringContainsString('<div class="page-actions"><a class="button" href="/new-profile">New profile</a>', $page);
     }
 
-    public function testALongNameIsCutAndTheTooltipHasTheWholeName(): void
+    public function testACardHasThreeLinesWithAnIconEachAndTheScheduleInWords(): void
     {
         $this->create();
-        $long = trim(str_repeat('A long name ', 8));
-        $this->store()->save($this->store()->load('blog')->with(['name' => $long]));
+        $this->store()->save($this->store()->load('blog')->with(['schedule' => ['every' => 'day', 'at' => '03:30']]));
 
-        $page = $this->browser->get('/profiles')->body;
+        $page = $this->browser->get('/')->body;
 
-        self::assertStringContainsString('<h2 title="' . $long . '">' . mb_strimwidth($long, 0, 80, '…') . '</h2>', $page);
-        self::assertStringContainsString('…</h2>', $page);
+        self::assertMatchesRegularExpression('~<dl class="facts lines"><div class="fact option"><dt title="Last backup"><svg class="icon"[^>]*>.*?</svg><span class="visually-hidden">Last backup</span></dt><dd>No backup yet</dd></div>~', $page);
+        self::assertMatchesRegularExpression('~<dt title="Next backup"><svg.*?<span class="visually-hidden">Next backup</span></dt><dd>~', $page);
+        self::assertMatchesRegularExpression('~<dt title="Schedule"><svg.*?<span class="visually-hidden">Schedule</span></dt><dd>Every day at 03:30</dd>~', $page);
     }
 
-    public function testOptionsThatAProfileDoesNotHaveAreLeftOut(): void
-    {
-        $this->create();
-
-        $page = $this->browser->get('/profiles')->body;
-
-        self::assertStringContainsString('<dt>Site</dt>', $page);
-        self::assertStringNotContainsString('class="fact option"', $page, 'no option, no icon');
-    }
-
-    public function testTheListCanBeFilteredByWebsiteType(): void
+    public function testACardWithoutAScheduleSaysSoInTheSameThreeLines(): void
     {
         $this->create();
 
-        $all = $this->browser->get('/profiles')->body;
-        self::assertStringContainsString('<a href="/profiles" aria-current="true">All <span class="count">1</span></a>', $all);
-        self::assertStringContainsString('<a href="/profiles?type=generic">Other website <span class="count">1</span></a>', $all);
+        $page = $this->browser->get('/')->body;
 
-        $chosen = $this->browser->get('/profiles?type=generic')->body;
-        self::assertStringContainsString('<a href="/profiles?type=generic" aria-current="true">', $chosen);
-        self::assertStringContainsString('<h2>My Blog</h2>', $chosen);
-
-        $unknown = $this->browser->get('/profiles?type=nonsense')->body;
-        self::assertStringContainsString('<h2>My Blog</h2>', $unknown, 'an unknown type shows everything');
+        self::assertMatchesRegularExpression('~<dt title="Next backup"><svg.*?</dt><dd>not scheduled</dd>~', $page);
+        self::assertMatchesRegularExpression('~<dt title="Schedule"><svg.*?</dt><dd>No schedule</dd>~', $page);
     }
-    public function testProfilesAreSortedByNameOnTheProfilesPageAndTheDashboard(): void
+
+    public function testAPausedScheduleIsNamedAndHasNoNextBackup(): void
+    {
+        $this->create();
+        $this->store()->save($this->store()->load('blog')->with(['schedule' => ['every' => 'day', 'at' => '03:30', 'paused' => true]]));
+
+        $page = $this->browser->get('/')->body;
+
+        self::assertMatchesRegularExpression('~<dt title="Next backup"><svg.*?</dt><dd>paused</dd>~', $page);
+        self::assertMatchesRegularExpression('~<dt title="Schedule"><svg.*?</dt><dd>Every day at 03:30 \(paused\)</dd>~', $page);
+    }
+
+    public function testProfilesAreSortedByNameOnTheDashboard(): void
     {
         foreach ([['b', 'Zebra shop'], ['c', 'apple 10'], ['a', 'Apple 2'], ['d', 'Banana']] as [$id, $name]) {
             $this->store()->save(SiteProfile::fromArray(['id' => $id, 'name' => $name, 'type' => 'generic', 'path' => $this->base . '/my-site', 'storage' => $this->base . '/storage/' . $id]));
@@ -157,12 +137,11 @@ final class ProfilePagesTest extends TestCase
 
             return $m[1];
         };
-        $expected = ['Apple 2', 'apple 10', 'Banana', 'Zebra shop'];
 
-        self::assertSame($expected, $names($this->browser->get('/profiles')->body), 'upper and lower case alike, numbers by their value');
-        self::assertSame($expected, $names($this->browser->get('/')->body));
-        self::assertSame(['Apple 2', 'apple 10'], array_slice($names($this->browser->get('/profiles?type=generic')->body), 0, 2), 'the filter keeps the order');
+        self::assertSame(['Apple 2', 'apple 10', 'Banana', 'Zebra shop'], $names($this->browser->get('/')->body), 'upper and lower case alike, numbers by their value');
+        self::assertSame(['Apple 2', 'apple 10'], array_slice($names($this->browser->get('/?type=generic')->body), 0, 2), 'the filter keeps the order');
     }
+
     public function testTheProfilePageHasAHeadThatIsAlwaysThereAndOneMainAction(): void
     {
         $this->create();
@@ -616,7 +595,7 @@ final class ProfilePagesTest extends TestCase
         self::assertSame(303, $done->status);
         self::assertSame([], $this->store()->ids());
         self::assertFileExists($this->base . '/storage/blog/blog_1.zip');
-        self::assertStringContainsString('was removed', $this->browser->get('/profiles')->body);
+        self::assertStringContainsString('was removed', $this->browser->get('/')->body);
         self::assertSame('profile.removed', (new AuditLog($this->base . '/data/audit.log'))->recent(1)[0]['event']);
     }
 
@@ -649,20 +628,20 @@ final class ProfilePagesTest extends TestCase
         $hostile = '"><script>alert(1)</script>';
         $this->browser->post('/profiles', $this->fields(['name' => $hostile, 'note' => $hostile]));
 
-        foreach (['/profiles', '/profiles/blog', '/profiles/blog/edit', '/profiles/blog/delete', '/'] as $route) {
+        foreach (['/profiles/blog', '/profiles/blog/edit', '/profiles/blog/delete', '/'] as $route) {
             $body = $this->browser->get($route)->body;
             self::assertStringNotContainsString('<script>alert(1)', $body, $route);
             self::assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)/i', $body, $route);
         }
-        self::assertStringContainsString('&lt;script&gt;', $this->browser->get('/profiles')->body);
+        self::assertStringContainsString('&lt;script&gt;', $this->browser->get('/')->body);
     }
 
-    public function testADamagedProfileFileIsListedWithItsReasonAndDoesNotBreakThePage(): void
+    public function testADamagedProfileFileIsOnTheDashboardWithItsReasonAndDoesNotBreakThePage(): void
     {
         $this->create();
         file_put_contents($this->base . '/data/profiles/broken.json', '{ nope');
 
-        $page = $this->browser->get('/profiles');
+        $page = $this->browser->get('/');
 
         self::assertSame(200, $page->status);
         self::assertStringContainsString('broken', $page->body);
@@ -671,7 +650,7 @@ final class ProfilePagesTest extends TestCase
         self::assertSame(404, $this->browser->get('/profiles/broken')->status);
     }
 
-    public function testTheDashboardLinksToTheProfiles(): void
+    public function testTheDashboardLinksToTheProfileOfEverySite(): void
     {
         self::assertStringContainsString('href="/new-profile"', $this->browser->get('/')->body);
 
@@ -679,6 +658,6 @@ final class ProfilePagesTest extends TestCase
 
         $dashboard = $this->browser->get('/');
         self::assertStringContainsString('<div class="stat"><dt>Sites</dt><dd>1</dd></div>', $dashboard->body);
-        self::assertStringContainsString('href="/profiles"', $dashboard->body);
+        self::assertStringContainsString('href="/profiles/blog"', $dashboard->body);
     }
 }

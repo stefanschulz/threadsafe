@@ -85,7 +85,7 @@ final class SystemAndRestorePagesTest extends TestCase
         $page = $this->browser->get('/')->body;
 
         // the facts: date, time and state of the newest backup - no age, no size, no count
-        self::assertMatchesRegularExpression('~<p>Last backup: <a href="/profiles/blog/backups/' . preg_quote($name->base(), '~') . '"><time datetime="[0-9TZ:-]+" data-minutes>\d{4}-\d\d-\d\d \d\d:\d\d</time></a> &middot; ok</p>~', $page);
+        self::assertMatchesRegularExpression('~<dt title="Last backup">.*?</dt><dd><a href="/profiles/blog/backups/' . preg_quote($name->base(), '~') . '"><time datetime="[0-9TZ:-]+" data-minutes>\d{4}-\d\d-\d\d \d\d:\d\d</time></a> &middot; ok</dd>~', $page);
         $card = substr($page, (int) strpos($page, '<article class="card '), (int) strpos($page, '</article>') - (int) strpos($page, '<article class="card '));
         self::assertDoesNotMatchRegularExpression('~ago|[0-9] (KB|MB|GB)|[0-9] backups?,~', $card, 'no "hours ago", no size, no number of backups');
 
@@ -99,13 +99,14 @@ final class SystemAndRestorePagesTest extends TestCase
         self::assertStringNotContainsString('>Backups</a>', $card);
     }
 
-    public function testAnEmptyTileAfterTheCardsIsTheWayToANewProfile(): void
+    public function testTheButtonsAtTheTopAreTheWayToANewProfileAndThereIsNoTileAfterTheCards(): void
     {
         $page = $this->browser->get('/');
 
-        self::assertMatchesRegularExpression('~<div class="cards"><article class="card .*</article><a class="card new" href="/new-profile"><svg class="icon"[^>]*>.*?</svg><span>New profile</span></a></div>~s', $page->body, 'the tile is the last card, in the same grid');
+        self::assertStringNotContainsString('class="card new"', $page->body, 'a tile behind the last card would be out of sight with many sites');
+        self::assertStringContainsString('<div class="page-actions"><a class="button" href="/new-profile">New profile</a>', $page->body);
         self::assertStringNotContainsString('>New profile</a></p>', $page->body, 'the plain link below the cards is gone');
-        self::assertSame(1, substr_count($page->body, 'href="/new-profile"'), 'one way, and it is the whole tile');
+        self::assertSame(1, substr_count($page->body, 'href="/new-profile"'), 'one way');
     }
 
     public function testTheDashboardLeadsToTheActivitySectionOfTheSystemPage(): void
@@ -354,7 +355,7 @@ final class SystemAndRestorePagesTest extends TestCase
         $now = $this->browser->now;
 
         $page = $this->browser->get('/');
-        self::assertMatchesRegularExpression('~<p>Next backup: <time datetime="[^"]+" data-minutes>\d{4}-\d\d-\d\d \d\d:\d\d [A-Z+0-9-]+</time></p>~', $page->body);
+        self::assertMatchesRegularExpression('~<dt title="Next backup">.*?</dt><dd><time datetime="[^"]+" data-minutes>\d{4}-\d\d-\d\d \d\d:\d\d [A-Z+0-9-]+</time></dd>~', $page->body);
         self::assertStringNotContainsString('(30 3 * * *)', $page->body, 'the expression is on the profile, not on the card');
         self::assertStringContainsString('No trigger has called yet', $page->body);
 
@@ -377,7 +378,7 @@ final class SystemAndRestorePagesTest extends TestCase
         $page = $this->browser->get('/');
 
         self::assertStringNotContainsString('No trigger has called yet', $page->body);
-        self::assertStringNotContainsString('Next backup', $page->body);
+        self::assertStringContainsString('<dd>not scheduled</dd>', $page->body, 'the line is there, and says so');
     }
 
     public function testMistakesInTheSettingsComeBackWithTheFormAndNothingIsSaved(): void

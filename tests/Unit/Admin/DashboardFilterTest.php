@@ -57,7 +57,7 @@ final class DashboardFilterTest extends TestCase
         self::assertSame(1, substr_count($page, 'aria-current="true"'));
     }
 
-    public function testAChosenTypeShowsOnlyItsSitesAndTheTileStays(): void
+    public function testAChosenTypeShowsOnlyItsSitesAndTheButtonsStay(): void
     {
         $page = $this->browser->send('GET', '/?type=prestashop9')->body;
 
@@ -65,11 +65,11 @@ final class DashboardFilterTest extends TestCase
         self::assertMatchesRegularExpression('~<a href="/\?type=prestashop9" aria-current="true">~', $page, 'the chosen one is marked');
         self::assertStringContainsString('<a href="/">All', $page, 'and all is a way back');
         self::assertSame(1, substr_count($page, 'aria-current="true"'));
-        self::assertStringContainsString('<a class="card new" href="/new-profile">', $page, 'the tile is always there');
+        self::assertStringContainsString('<a class="button" href="/new-profile">New profile</a>', $page, 'the buttons at the top are always there');
 
         $other = $this->browser->send('GET', '/?type=generic')->body;
         self::assertSame(['blog'], $this->cards($other));
-        self::assertStringContainsString('<a class="card new" href="/new-profile">', $other);
+        self::assertStringContainsString('<a class="button secondary" href="/new-remote-profile">New site with an agent</a>', $other);
     }
 
     public function testATypeThatNoProfileHasIsTakenForAll(): void

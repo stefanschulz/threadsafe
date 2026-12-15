@@ -86,7 +86,7 @@ final class SecurityPageTest extends TestCase
         self::assertStringContainsString('Set up the second factor', $page->body);
         self::assertStringContainsString('name="password"', $page->body);
         self::assertStringNotContainsString('totp-key', $page->body, 'no secret before the password was given');
-        self::assertStringContainsString('<a href="/security" title="Security">', $this->browser->get('/profiles')->body);
+        self::assertStringContainsString('<a href="/security" title="Security">', $this->browser->get('/')->body);
     }
 
     public function testAWrongPasswordMakesNoSecretAndCountsInTheThrottleOfTheLogin(): void
@@ -225,20 +225,20 @@ final class SecurityPageTest extends TestCase
         $other = new AdminBrowser($this->browser->data);
         $other->now = $this->browser->now;
         $other->login();
-        self::assertSame(200, $other->get('/profiles')->status);
+        self::assertSame(200, $other->get('/')->status);
         $this->browser->get('/security');
 
         $this->switchOn();
 
-        self::assertSame(303, $other->get('/profiles')->status, 'the other login is gone');
-        self::assertSame(200, $this->browser->get('/profiles')->status, 'this one stays');
+        self::assertSame(303, $other->get('/')->status, 'the other login is gone');
+        self::assertSame(200, $this->browser->get('/')->status, 'this one stays');
         $waiting = new AdminBrowser($this->browser->data);
         $waiting->now = $this->browser->now;
         $waiting->get('/login');
         self::assertSame('/login/code', $waiting->send('POST', '/login', ['user' => 'admin', 'password' => AdminBrowser::PASSWORD])->header('Location'));
         $this->browser->get('/security');
         $this->browser->post('/security/disable', ['off_password' => AdminBrowser::PASSWORD, 'off_code' => 'wrong']);
-        self::assertSame(303, $waiting->get('/profiles')->status);
+        self::assertSame(303, $waiting->get('/')->status);
     }
 
     public function testASetupThatWasNotFinishedIsGivenUpAfterAQuarterOfAnHourOrOnCancel(): void
@@ -295,7 +295,7 @@ final class SecurityPageTest extends TestCase
         $other->get('/login');
         $other->send('POST', '/login', ['user' => 'admin', 'password' => AdminBrowser::PASSWORD]);
         $other->send('POST', '/login/code', ['code' => $other->code()]);
-        self::assertSame(200, $other->get('/profiles')->status);
+        self::assertSame(200, $other->get('/')->status);
 
         $this->browser->now += 30;
         $this->browser->get('/login');
@@ -314,7 +314,7 @@ final class SecurityPageTest extends TestCase
         self::assertFalse($this->store()->isOn('admin'));
         self::assertFileDoesNotExist($this->browser->data . '/two-factor.json');
         self::assertStringContainsString('The second factor is off', $this->browser->get('/security')->body);
-        self::assertSame(303, $other->get('/profiles')->status, 'the other login ended');
+        self::assertSame(303, $other->get('/')->status, 'the other login ended');
         self::assertStringContainsString('twofactor.disabled', $this->audit());
     }
 
@@ -398,7 +398,6 @@ final class SecurityPageTest extends TestCase
         $result = $this->switchOn();
 
         self::assertCount(10, $result['codes']);
-        self::assertSame(200, $this->browser->get('/profiles')->status);
         self::assertSame(200, $this->browser->get('/')->status);
     }
 
@@ -418,12 +417,12 @@ final class SecurityPageTest extends TestCase
         $this->browser->send('POST', '/login/code', ['code' => $this->browser->code()]);
         $this->require();
 
-        self::assertSame(200, $this->browser->get('/profiles')->status);
+        self::assertSame(200, $this->browser->get('/')->status);
     }
 
     public function testAnotherPageOfTheFactorThatIsOffNeverBlocksWithoutTheRequirement(): void
     {
-        self::assertSame(200, $this->browser->get('/profiles')->status);
+        self::assertSame(200, $this->browser->get('/')->status);
         self::assertSame(200, $this->browser->get('/system')->status);
     }
 
@@ -432,7 +431,7 @@ final class SecurityPageTest extends TestCase
         $this->require();
         file_put_contents($this->browser->data . '/two-factor.json', '{ damaged');
 
-        self::assertSame(200, $this->browser->get('/profiles')->status, 'the login refuses a damaged file; a session that is in is not locked out of its own repair');
+        self::assertSame(200, $this->browser->get('/')->status, 'the login refuses a damaged file; a session that is in is not locked out of its own repair');
     }
 
     public function testTheSystemPageWarnsWhileTheLoginIsOnePasswordAndNotAfterwards(): void
@@ -479,7 +478,7 @@ final class SecurityPageTest extends TestCase
         $this->browser->get('/system?tab=settings');
         $this->browser->post('/system/settings', $fields + ['require_2fa' => '1']);
 
-        self::assertSame('/security', $this->browser->get('/profiles')->header('Location'));
+        self::assertSame('/security', $this->browser->get('/')->header('Location'));
     }
 
     public function testEveryRouteOfThePageNeedsALogin(): void

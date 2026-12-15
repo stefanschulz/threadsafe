@@ -174,7 +174,7 @@ final class Kernel
         $router->add('POST', '/login/passkey', $auth->passkeyLogin(...), public: true);
         $router->add('POST', '/logout', $auth->logout(...));
         $router->add('GET', '/', $dashboard->index(...));
-        $router->add('GET', '/profiles', $profiles->index(...));
+        $router->add('GET', '/profiles', $profiles->index(...)); // the list moved to the dashboard; the address redirects
         $router->add('POST', '/profiles', $profiles->create(...));
         $router->add('GET', '/new-profile', $profiles->newForm(...));
         $remoteProfiles = new RemoteProfileController($services);

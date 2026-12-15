@@ -33,9 +33,6 @@ final class ProfileController
     /** The sections of the page of a profile: id => name. The first is the one that opens without `?tab=`. */
     private const array TABS = ['backups' => 'Backups', 'retention' => 'Retention', 'settings' => 'Settings'];
 
-    /** The longest name that the list shows whole. */
-    private const int NAME_WIDTH = 80;
-
     private ?ProfileService $profiles;
 
     /**
@@ -47,78 +44,33 @@ final class ProfileController
     }
 
     /**
-     * The profiles for looking after them, the technical side: a card for each, one under the other, with the name, the way to the page of
-     * the profile and to the form, the type, the two paths and the options it has (schedule, retention, encryption). The state of the sites
-     * and of their backups is on the dashboard.
+     * The list of the profiles is the dashboard; an old address and a bookmark lead there.
      *
      * @param array<string, string> $params
      */
     public function index(Context $context, array $params = []): Response
     {
-        ['profiles' => $profiles, 'damaged' => $damaged] = $this->service()->listing();
-        $profiles = SiteProfile::sortedByName($profiles);
+        return Response::redirect($context->urls->to('/'));
+    }
 
-        $byType = TypeFilter::count($profiles);
-        $selected = TypeFilter::selected($context, $byType);
-        $plugins = PluginRegistry::load();
+    /**
+     * The cards for the profile files that cannot be read, for the dashboard: the name of the file and what is wrong with it.
+     */
+    public function damagedCards(): string
+    {
         $cards = '';
-        foreach ($profiles as $profile) {
-            if ($selected === null || $profile->type === $selected) {
-                $cards .= $this->card($context, $profile, TypeFilter::title($plugins, $profile->type));
-            }
-        }
-        foreach ($damaged as $id) {
+        foreach ($this->service()->listing()['damaged'] as $id) {
             $cards .= '<article class="card profile problem"><header><div class="card-title"><h2>' . Html::e($id) . '</h2></div></header>'
                 . '<p class="flash error">The file of this profile is damaged: ' . Html::e($this->damage($id)) . '</p></article>';
         }
 
-        $body = '';
-        if ($profiles === [] && $damaged === []) {
-            $body .= '<p class="hint">There are no site profiles yet. A profile says which site to back up and where its backups go.</p>'
-                . '<div class="cards"><a class="card new" href="' . Html::e($context->urls->to('/new-profile')) . '">' . Icons::svg('plus') . '<span>New profile</span></a><a class="card new" href="' . Html::e($context->urls->to('/new-remote-profile')) . '">' . Icons::svg('plus') . '<span>New site with an agent</span></a></div>';
-        } else {
-            $body .= ($profiles === [] ? '' : TypeFilter::render($context, '/profiles', $byType, count($profiles), $selected))
-                . '<div class="profile-list">' . $cards . '</div>';
-        }
-
-        return View::page($context, 'Profiles', $body, '/profiles', 200, '<a class="button" href="' . Html::e($context->urls->to('/new-profile')) . '">New profile</a> <a class="button secondary" href="' . Html::e($context->urls->to('/new-remote-profile')) . '">New site with an agent</a>');
+        return $cards;
     }
 
     /** A path as HTML that may break after a slash, so that a long one wraps between its parts and not in the middle of a name. */
     private static function breakable(string $path): string
     {
         return str_replace('/', '/<wbr>', Html::e($path));
-    }
-
-    private function card(Context $context, SiteProfile $profile, string $typeTitle): string
-    {
-        $id = $profile->id;
-        // a name wraps where the card is narrow; only an extreme one is cut (the whole name is the tooltip)
-        $name = mb_strimwidth($profile->name, 0, self::NAME_WIDTH, '…');
-        $icon = static fn (string $route, string $icon, string $title): string => '<a class="icon-button" href="' . Html::e($route) . '" title="' . $title . '" aria-label="' . $title . ' ' . Html::e($profile->name) . '">' . Icons::svg($icon) . '</a>';
-        // a paths with its label, an option with its icon (a tooltip and a hidden text name it); label or icon and value stand in one line
-        $option = static fn (string $icon, string $label, string $value): string => '<div class="fact option"><dt title="' . Html::e($label) . '">' . Icons::svg($icon) . '<span class="visually-hidden">' . Html::e($label) . '</span></dt><dd>' . $value . '</dd></div>';
-
-        $facts = self::siteFact($profile)
-            . self::fact('Backups', '<code class="path">' . self::breakable($profile->storage) . '</code>');
-        if ($profile->schedule !== null) {
-            $facts .= $option('clock', 'Schedule', Html::e($profile->schedule->describe()) . ($profile->schedule->paused ? ' (paused)' : ''));
-        }
-        if ($profile->retention !== null) {
-            $keep = array_filter([
-                $profile->retention->keep === null ? null : 'the last ' . $profile->retention->keep,
-                $profile->retention->maxAgeDays === null ? null : 'up to ' . $profile->retention->maxAgeDays . ' days',
-                $profile->retention->maxBytes === null ? null : 'up to ' . SpaceCheck::format($profile->retention->maxBytes),
-            ]);
-            $facts .= $option('archive', 'Retention', Html::e('keeps ' . implode(', ', $keep)));
-        }
-        if ($profile->encryption !== null) {
-            $facts .= $option('lock', 'Encryption', 'Encrypted');
-        }
-
-        return '<article class="card profile"><header><div class="card-title"><h2' . ($name !== $profile->name ? ' title="' . Html::e($profile->name) . '"' : '') . '>' . Html::e($name) . '</h2>'
-            . $icon($context->urls->to("/profiles/$id"), 'view', 'View profile') . $icon($context->urls->to("/profiles/$id/edit"), 'edit', 'Edit profile') . '</div>'
-            . '<span class="badge">' . Html::e($typeTitle) . '</span></header><dl class="facts">' . $facts . '</dl></article>';
     }
 
     /**
@@ -196,7 +148,7 @@ final class ProfileController
                 . '<h2>Backups</h2>' . $catalog->table($context, $id);
         }
 
-        return View::page($context, $profile->name, $summary . Tabs::render($context, "/profiles/$id", self::TABS, $tab, 'Sections of the profile') . $content, '/profiles', 200, $backUp, $pencil);
+        return View::page($context, $profile->name, $summary . Tabs::render($context, "/profiles/$id", self::TABS, $tab, 'Sections of the profile') . $content, '/', 200, $backUp, $pencil);
     }
 
     /** Where the site is: its directory, or, for a site that an agent backs up, the address of the agent. */
@@ -276,7 +228,7 @@ final class ProfileController
         $report = $this->service()->test($profile);
         $this->services->audit->record('profile.tested', $context->user() ?? '-', $context->request->remoteAddress, ['profile' => $profile->id, 'passed' => $report->passed()]);
 
-        return View::page($context, 'Test of ' . $profile->name, View::report($report) . '<p><a href="' . Html::e($context->urls->to('/profiles/' . $profile->id)) . '">Back to the profile</a></p>', '/profiles');
+        return View::page($context, 'Test of ' . $profile->name, View::report($report) . '<p><a href="' . Html::e($context->urls->to('/profiles/' . $profile->id)) . '">Back to the profile</a></p>', '/');
     }
 
     /**
@@ -313,7 +265,7 @@ final class ProfileController
             } . '</p>'
             . View::form($context, '/profiles/' . $profile->id . '/delete', $choice . '<button type="submit" class="danger">Remove the profile</button> <a href="' . Html::e($context->urls->to('/profiles/' . $profile->id)) . '">Cancel</a>');
 
-        return View::page($context, 'Remove ' . $profile->name, $body, '/profiles');
+        return View::page($context, 'Remove ' . $profile->name, $body, '/');
     }
 
     /**
@@ -339,7 +291,7 @@ final class ProfileController
         $this->services->audit->record('profile.removed', $context->user() ?? '-', $context->request->remoteAddress, ['profile' => $profile->id, 'backupsDeleted' => $deleted]);
         $context->flash('ok', 'The profile "' . $profile->name . '" was removed. ' . ($deleted === null ? 'Its backups stay where they are.' : ($deleted . ' backup' . ($deleted === 1 ? '' : 's') . ' deleted.')));
 
-        return Response::redirect($context->urls->to('/profiles'));
+        return Response::redirect($context->urls->to('/'));
     }
 
     // ------------------------------------------------------------------------------------------------- the form
@@ -510,12 +462,12 @@ final class ProfileController
             . '</div></details>'
             . '<div class="form-bar"><button type="submit" name="action" value="save">' . ($creating ? 'Test and create' : 'Test and save') . '</button> '
             . '<button type="submit" name="action" value="test" class="secondary">Only test</button> '
-            . '<a href="' . Html::e($context->urls->to($creating ? '/profiles' : '/profiles/' . $currentId)) . '">Cancel</a>'
+            . '<a href="' . Html::e($context->urls->to($creating ? '/' : '/profiles/' . $currentId)) . '">Cancel</a>'
             . '<label class="inline-check" title="A profile that fails its test is not stored, unless you tick this."><input type="checkbox" name="skip_test" value="1"> Save without testing</label></div>';
 
         $route = $creating ? '/profiles' : '/profiles/' . $currentId;
 
-        return View::page($context, $creating ? 'New profile' : 'Edit ' . $currentName, View::form($context, $route, $inner, 'wide'), '/profiles', $status);
+        return View::page($context, $creating ? 'New profile' : 'Edit ' . $currentName, View::form($context, $route, $inner, 'wide'), '/', $status);
     }
 
     /**
@@ -636,6 +588,6 @@ final class ProfileController
 
     private function missing(Context $context): Response
     {
-        return View::page($context, 'Not found', '<p>There is no such profile. <a href="' . Html::e($context->urls->to('/profiles')) . '">Back to the profiles</a>.</p>', '/profiles', 404);
+        return View::page($context, 'Not found', '<p>There is no such profile. <a href="' . Html::e($context->urls->to('/')) . '">Back to the dashboard</a>.</p>', '/', 404);
     }
 }

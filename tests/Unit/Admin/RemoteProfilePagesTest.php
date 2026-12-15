@@ -62,14 +62,14 @@ final class RemoteProfilePagesTest extends TestCase
         self::assertSame(303, $response->status, $response->body);
     }
 
-    public function testTheListOffersASiteWithAnAgentNextToANewProfile(): void
+    public function testTheDashboardOffersASiteWithAnAgentNextToANewProfile(): void
     {
-        $empty = $this->browser->get('/profiles');
+        $empty = $this->browser->get('/');
         self::assertStringContainsString('href="/new-remote-profile"', $empty->body);
         self::assertStringContainsString('New site with an agent', $empty->body);
 
         $this->create();
-        $page = $this->browser->get('/profiles');
+        $page = $this->browser->get('/');
         self::assertStringContainsString('<a class="button secondary" href="/new-remote-profile">New site with an agent</a>', $page->body);
     }
 
@@ -111,22 +111,19 @@ final class RemoteProfilePagesTest extends TestCase
         self::assertSame('shop', $this->store()->load('shop')->name);
     }
 
-    public function testTheCardAndThePageSayWhereTheAgentIsAndNeverShowTheSecret(): void
+    public function testThePageSaysWhereTheAgentIsAndNeverShowsTheSecret(): void
     {
         $this->create();
 
-        $list = $this->browser->get('/profiles')->body;
         $page = $this->browser->get('/profiles/shop')->body;
         $settings = $this->browser->get('/profiles/shop?tab=settings')->body;
         $edit = $this->browser->get('/profiles/shop/edit')->body;
 
-        self::assertStringContainsString('<dt>Agent</dt><dd><code class="path">' . str_replace('/', '/<wbr>', self::URL) . '</code></dd>', $list);
-        self::assertStringNotContainsString('<dt>Site</dt>', $list);
         self::assertStringContainsString('<dt>Agent</dt>', $page);
         self::assertStringContainsString('what is backed up, the database, what is left out and the keys are set there', $settings);
         self::assertStringNotContainsString('/profiles/shop/keys', $settings, 'the keys of a remote site are set on the site');
         self::assertStringContainsString(implode('-', str_split((new \ThreadSafe\Profile\RemoteSettings(self::URL, self::SECRET))->fingerprint(), 4)), $edit);
-        foreach ([$list, $page, $settings, $edit] as $body) {
+        foreach ([$this->browser->get('/')->body, $page, $settings, $edit] as $body) {
             self::assertStringNotContainsString(self::SECRET, $body);
             self::assertStringNotContainsString('ts1:', $body);
         }

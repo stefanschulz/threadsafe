@@ -160,7 +160,7 @@ try {
   await audit('the page of the code');
   await click('#passkey-login');
   await waitFor(`!location.pathname.endsWith('/login/code')`, 'the dashboard after a passkey at the code step');
-  const dashboard = await run(`fetch('${base}/profiles', { credentials: 'same-origin', redirect: 'manual' }).then((r) => r.status)`);
+  const dashboard = await run(`fetch('${base}/system', { credentials: 'same-origin', redirect: 'manual' }).then((r) => r.status)`);
   check('the session of that login is a full one', dashboard === 200, String(dashboard));
 
   // 5. switching the second factor off again (a code of the next step, as the window of one step accepts)

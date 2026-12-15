@@ -36,7 +36,7 @@ final class AboutPageTest extends TestCase
 
     public function testTheVersionStandsUnderTheNameInTheMenuAndLeadsToThePage(): void
     {
-        $page = $this->browser->get('/profiles')->body;
+        $page = $this->browser->get('/')->body;
 
         self::assertStringContainsString('<a class="version side-label" href="/about" title="About ThreadSafe">' . Version::CURRENT . '</a>', $page);
         self::assertSame(1, substr_count($page, 'aria-current="page"'), 'the version is not marked on the other pages');

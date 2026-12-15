@@ -465,6 +465,8 @@ dl.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem,
 .fact.option { grid-template-columns: 1.35rem minmax(0, 1fr); align-items: center; gap: 0.6rem; }
 .fact.option dt { display: inline-flex; color: var(--text); }
 .fact.option .icon { width: 1.35rem; height: 1.35rem; }
+/* the three lines of a card on the dashboard: one under the other, whatever the width */
+dl.facts.lines { grid-template-columns: minmax(0, 1fr); gap: 0.45rem; margin: 0.75rem 0 0.5rem; }
 .fact code.path { white-space: normal; word-break: normal; overflow-wrap: break-word; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .badge {

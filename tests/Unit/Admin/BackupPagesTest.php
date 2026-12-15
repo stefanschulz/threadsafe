@@ -261,6 +261,6 @@ final class BackupPagesTest extends TestCase
         self::assertSame(404, $tick->status);
         self::assertSame('missing', $this->json($tick)['status']);
         self::assertSame(303, $this->browser->post('/profiles/nope/backup')->status);
-        self::assertStringContainsString('There is no profile', $this->browser->get('/profiles')->body . $this->browser->get('/profiles/nope')->body . $this->browser->get('/')->body);
+        self::assertStringContainsString('There is no profile', $this->browser->get('/profiles/nope')->body);
     }
 }

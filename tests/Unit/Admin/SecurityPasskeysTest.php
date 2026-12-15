@@ -346,6 +346,6 @@ final class SecurityPasskeysTest extends TestCase
         self::assertStringContainsString('The password login is not affected.', $page->body);
         self::assertStringContainsString('admin passkey remove-all', $page->body);
         self::assertStringNotContainsString('id="passkey-add"', $page->body);
-        self::assertSame(200, $this->browser->get('/profiles')->status, 'the rest of the interface works');
+        self::assertSame(200, $this->browser->get('/')->status, 'the rest of the interface works');
     }
 }

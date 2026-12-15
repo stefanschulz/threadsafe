@@ -142,7 +142,7 @@ final class PasskeyLoginTest extends TestCase
         self::assertSame(200, $answer->status, $answer->body);
         self::assertSame(['ok' => true, 'redirect' => '/'], json_decode($answer->body, true));
         self::assertNotSame($challengeSession, $this->browser->cookie, 'a new session is made at the login');
-        self::assertSame(200, $this->browser->get('/profiles')->status, 'logged in');
+        self::assertSame(200, $this->browser->get('/')->status, 'logged in');
         self::assertStringContainsString('"mfa":"passkey"', $this->audit());
         $stored = $this->store()->all()[0];
         self::assertSame(1, $stored->credential->signCount);
@@ -177,7 +177,7 @@ final class PasskeyLoginTest extends TestCase
         $late = $this->browser->send('POST', '/login/passkey', [], ['content-type' => 'application/json'], '127.0.0.1', $answer);
 
         self::assertSame(409, $late->status);
-        self::assertSame(303, $this->browser->get('/profiles')->status);
+        self::assertSame(303, $this->browser->get('/')->status);
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */
@@ -203,7 +203,7 @@ final class PasskeyLoginTest extends TestCase
 
         self::assertSame(403, $answer->status);
         self::assertSame(['error' => 'The passkey was not accepted.'], json_decode($answer->body, true));
-        self::assertSame(303, $this->browser->get('/profiles')->status, 'no login');
+        self::assertSame(303, $this->browser->get('/')->status, 'no login');
         self::assertStringContainsString('login.passkey.failed', $this->audit());
         self::assertStringNotContainsString('"event":"login"', $this->audit());
     }
@@ -228,7 +228,7 @@ final class PasskeyLoginTest extends TestCase
 
         self::assertSame(403, $answer->status);
         self::assertStringContainsString('login.passkey.clone', $this->audit());
-        self::assertSame(303, $again->get('/profiles')->status);
+        self::assertSame(303, $again->get('/')->status);
     }
 
     public function testNothingWaitsAndNothingCountsSoAStrangerCannotShutTheDoor(): void
@@ -278,7 +278,7 @@ final class PasskeyLoginTest extends TestCase
         self::assertStringNotContainsString('passkey-login', $this->browser->get('/login')->body);
         self::assertSame(409, $this->browser->send('POST', '/login/passkey/options')->status);
         self::assertSame(303, $this->browser->login()->status);
-        self::assertSame(200, $this->browser->get('/profiles')->status);
+        self::assertSame(200, $this->browser->get('/')->status);
     }
 
     public function testASessionThatHoldsAChallengeOpensNothingBehindTheLogin(): void
@@ -307,7 +307,7 @@ final class PasskeyLoginTest extends TestCase
         $answer = $this->login($this->browser, $device);
 
         self::assertSame(200, $answer->status, $answer->body);
-        self::assertSame(200, $this->browser->get('/profiles')->status);
+        self::assertSame(200, $this->browser->get('/')->status);
         self::assertNotSame($waiting, $this->browser->cookie, 'the waiting session is gone');
     }
 
@@ -323,6 +323,6 @@ final class PasskeyLoginTest extends TestCase
 
         self::assertSame($waiting, $this->browser->cookie, 'the same session: the wait for the code is still there');
         self::assertSame(200, $this->browser->get('/login/code')->status);
-        self::assertSame(303, $this->browser->get('/profiles')->status);
+        self::assertSame(303, $this->browser->get('/')->status);
     }
 }

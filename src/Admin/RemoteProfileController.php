@@ -190,10 +190,10 @@ final class RemoteProfileController
             . '</div></details>'
             . '<div class="form-bar"><button type="submit" name="action" value="save">' . ($creating ? 'Test and create' : 'Test and save') . '</button> '
             . '<button type="submit" name="action" value="test" class="secondary">Only test</button> '
-            . '<a href="' . Html::e($context->urls->to($creating ? '/profiles' : '/profiles/' . $current->id)) . '">Cancel</a>'
+            . '<a href="' . Html::e($context->urls->to($creating ? '/' : '/profiles/' . $current->id)) . '">Cancel</a>'
             . '<label class="inline-check" title="A profile whose agent does not answer is not stored, unless you tick this."><input type="checkbox" name="skip_test" value="1"> Save without testing</label></div>';
 
-        return View::page($context, $creating ? 'New site with an agent' : 'Edit ' . $current->name, View::form($context, $creating ? '/remote-profiles' : '/profiles/' . $current->id, $inner, 'wide'), '/profiles', $status);
+        return View::page($context, $creating ? 'New site with an agent' : 'Edit ' . $current->name, View::form($context, $creating ? '/remote-profiles' : '/profiles/' . $current->id, $inner, 'wide'), '/', $status);
     }
 
     private function storageBase(): string

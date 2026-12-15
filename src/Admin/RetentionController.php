@@ -89,7 +89,7 @@ final class RetentionController
             $profile = null;
         }
         if ($profile === null) {
-            return View::page($context, 'Not found', '<p>There is no such profile. <a href="' . Html::e($context->urls->to('/profiles')) . '">Back to the profiles</a>.</p>', '/profiles', 404);
+            return View::page($context, 'Not found', '<p>There is no such profile. <a href="' . Html::e($context->urls->to('/')) . '">Back to the dashboard</a>.</p>', '/', 404);
         }
         $back = Response::redirect($context->urls->to('/profiles/' . $id, ['tab' => 'retention']));
         if ($profile->retention === null) {

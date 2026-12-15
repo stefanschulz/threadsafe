@@ -62,7 +62,7 @@ final class ScheduleController
         }
         $damaged = (new ProfileService(new ProfileStore($this->services->data . '/profiles'), PluginRegistry::load(), $this->services->data))->listing()['damaged'];
         if ($damaged !== []) {
-            $body .= '<p class="flash error" role="alert">The files of these profiles cannot be read, so they are not in the table: ' . Html::e(implode(', ', $damaged)) . '. <a href="' . Html::e($context->urls->to('/profiles')) . '">The profiles page</a> says what is wrong with each.</p>';
+            $body .= '<p class="flash error" role="alert">The files of these profiles cannot be read, so they are not in the table: ' . Html::e(implode(', ', $damaged)) . '. <a href="' . Html::e($context->urls->to('/')) . '">The dashboard</a> names them and says what is wrong with each.</p>';
         }
         if ($rows === []) {
             return View::page($context, 'Schedule', $body . '<p>There are no site profiles yet. A schedule belongs to a profile: <a href="' . Html::e($context->urls->to('/new-profile')) . '">make a profile</a> first.</p>', '/schedule');

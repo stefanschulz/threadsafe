@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Changed
+
+- **The page *Profiles* is gone; the dashboard is the list.** It did nothing the dashboard did not, except for the way to *New site with an agent*, the paths, the retention and the encryption of each profile, and the naming of a damaged profile file. The two ways to a new site (**New profile**, **New site with an agent**) are buttons at the top of the dashboard, in sight however many sites there are; the empty tile after the last card is gone (it is shown only while there are no sites). Every card has three lines with an icon each: the last backup, the next one (*not scheduled*, *paused*) and the schedule in words. A damaged profile file has a card of its own. `/profiles` leads to the dashboard. The paths, the retention and the encryption of a profile are on the page of the profile.
+
 ## [1.5.0] - 2026-12-14
 
 **A backup on request** (phase 19): a small API for another program, such as one that updates sites and wants a backup first. It builds on 1.4.0. Nothing changes for an installation that makes no client. Proven in Docker on three database servers, with a local and a remote profile. Not tried: with a real client application, on a real host; the new section of the System page was looked at in the dark scheme only.

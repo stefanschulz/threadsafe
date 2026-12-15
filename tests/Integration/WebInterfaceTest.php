@@ -708,7 +708,7 @@ final class WebInterfaceTest extends IntegrationTestCase
             self::assertSame(403, $first->request('POST', '/login/code', ['code' => '000000'])['status'], 'a wrong code');
             $next = OathtoolOracle::code($key, time() + 30);
             self::assertSame('/', $first->request('POST', '/login/code', ['code' => $next])['headers']['location'] ?? '');
-            self::assertSame(200, $first->get('/profiles')['status']);
+            self::assertSame(200, $first->get('/')['status']);
 
             // the same code a second time, in another login: refused
             $second = $passwordStep();

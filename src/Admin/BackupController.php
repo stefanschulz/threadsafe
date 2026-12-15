@@ -103,7 +103,7 @@ final class BackupController
             $title = 'Backup finished';
         }
 
-        return View::page($context, $title, $body, '/profiles');
+        return View::page($context, $title, $body, '/');
     }
 
     /**
@@ -367,7 +367,7 @@ final class BackupController
 
     private function missing(Context $context): Response
     {
-        return View::page($context, 'Not found', '<p>There is no such backup run (it may have been dismissed). <a href="' . Html::e($context->urls->to('/profiles')) . '">Back to the profiles</a>.</p>', '/profiles', 404);
+        return View::page($context, 'Not found', '<p>There is no such backup run (it may have been dismissed). <a href="' . Html::e($context->urls->to('/')) . '">Back to the dashboard</a>.</p>', '/', 404);
     }
 
     private function service(): BackupService

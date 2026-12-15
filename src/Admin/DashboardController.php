@@ -51,14 +51,16 @@ final class DashboardController
             . $stat('In storage', SpaceCheck::format($totals['bytes'])) . $stat('Needs a look', (string) $attention, $worst)
             . ($totals['running'] > 0 ? $stat('Running', (string) $totals['running']) : '') . '</dl>';
         $header = ($trigger['warning'] === null ? '' : '<p class="flash warning" role="alert">' . Html::e($trigger['warning']) . ' <a href="' . Html::e($context->urls->to('/system')) . '">System</a></p>') . $strip;
-        // the sites can be filtered by website type (`?type=...`; an address that works without script); the tile for a new profile is always there
+        // the sites can be filtered by website type (`?type=...`; an address that works without script); the two ways to a new site are the buttons at the top
         $byType = TypeFilter::count(array_map(static fn (array $card): SiteProfile => $card['profile'], $overview['cards']));
         $selected = TypeFilter::selected($context, $byType);
 
+        $damaged = (new ProfileController($this->services))->damagedCards();
+        $new = static fn (string $route, string $label): string => '<a class="card new" href="' . Html::e($context->urls->to($route)) . '">' . Icons::svg('plus') . '<span>' . Html::e($label) . '</span></a>';
         $cards = '';
-        if ($overview['cards'] === []) {
+        if ($overview['cards'] === [] && $damaged === '') {
             $cards .= '<div class="box"><p>There are no sites yet. A site profile says which website to back up and where its backups go.</p></div>';
-        } else {
+        } elseif ($overview['cards'] !== []) {
             $cards .= TypeFilter::render($context, '/', $byType, count($overview['cards']), $selected);
         }
         $cards .= '<div class="cards">';
@@ -67,14 +69,20 @@ final class DashboardController
                 $cards .= $this->card($context, $card, $trigger['next'][$card['profile']->id] ?? null);
             }
         }
-        // the last tile is an empty card: the way to the next profile, the whole surface is the link
-        $cards .= '<a class="card new" href="' . Html::e($context->urls->to('/new-profile')) . '">' . Icons::svg('plus') . '<span>New profile</span></a></div>';
+        $cards .= $damaged;
+        // the tiles are for the first site only: later the buttons at the top are in sight, however many cards there are
+        if ($overview['cards'] === [] && $damaged === '') {
+            $cards .= $new('/new-profile', 'New profile') . $new('/new-remote-profile', 'New site with an agent');
+        }
+        $cards .= '</div>';
 
         $body = $header . (new CatalogController($this->services))->checksBox($context) . $cards
             . '<h2>Recent activity</h2>' . View::audit($this->services->audit->recent(5))
             . '<p><a class="button secondary" href="' . Html::e($context->urls->to('/system', ['tab' => 'activity'])) . '">See more</a></p>';
 
-        return View::page($context, 'Dashboard', $body);
+        $buttons = '<a class="button" href="' . Html::e($context->urls->to('/new-profile')) . '">New profile</a> <a class="button secondary" href="' . Html::e($context->urls->to('/new-remote-profile')) . '">New site with an agent</a>';
+
+        return View::page($context, 'Dashboard', $body, '/', 200, $buttons);
     }
 
     /**
@@ -105,17 +113,23 @@ final class DashboardController
             . '<span class="badge ' . Html::e($level) . '">' . Html::e($word) . '</span></header>'
             . '<p class="hint">' . Html::e($application !== '' ? $application : TypeFilter::title(PluginRegistry::load(), $profile->type)) . '</p>';
 
+        // three lines that are always there, each with an icon in place of its label (a tooltip and a hidden text name it): the last backup,
+        // the next one, and the schedule in words
+        $line = static fn (string $icon, string $label, string $value): string => '<div class="fact option"><dt title="' . Html::e($label) . '">' . Icons::svg($icon) . '<span class="visually-hidden">' . Html::e($label) . '</span></dt><dd>' . $value . '</dd></div>';
         if ($last !== null && $last->sidecar !== null) {
             // date, time and state; how long ago and how big are on the pages of the backup
             $time = $last->name->time->format('Y-m-d\TH:i:s\Z');
-            $html .= '<p>Last backup: <a href="' . Html::e($context->urls->to("/profiles/$id/backups/" . $last->name->base())) . '"><time datetime="' . Html::e($time) . '" data-minutes>' . Html::e(substr(str_replace('T', ' ', $time), 0, 16)) . '</time></a> &middot; ' . Html::e($last->label()) . '</p>';
+            $lastBackup = '<a href="' . Html::e($context->urls->to("/profiles/$id/backups/" . $last->name->base())) . '"><time datetime="' . Html::e($time) . '" data-minutes>' . Html::e(substr(str_replace('T', ' ', $time), 0, 16)) . '</time></a> &middot; ' . Html::e($last->label());
         } else {
-            $html .= '<p>No backup yet.</p>';
+            $lastBackup = 'No backup yet';
         }
-
         if ($next !== null) {
-            $html .= '<p>Next backup: <time datetime="' . Html::e($next->format('c')) . '" data-minutes>' . Html::e($next->format('Y-m-d H:i T')) . '</time></p>';
+            $nextBackup = '<time datetime="' . Html::e($next->format('c')) . '" data-minutes>' . Html::e($next->format('Y-m-d H:i T')) . '</time>';
+        } else {
+            $nextBackup = $profile->schedule?->paused === true ? 'paused' : 'not scheduled';
         }
+        $scheduling = $profile->schedule === null ? 'No schedule' : Html::e($profile->schedule->describe()) . ($profile->schedule->paused ? ' (paused)' : '');
+        $html .= '<dl class="facts lines">' . $line('history', 'Last backup', $lastBackup) . $line('calendar', 'Next backup', $nextBackup) . $line('clock', 'Schedule', $scheduling) . '</dl>';
 
         if ($card['warnings'] !== []) {
             $html .= '<ul class="warnings">';

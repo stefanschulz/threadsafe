@@ -179,7 +179,7 @@ final class CatalogController
         if ($sidecar === null) {
             $body .= $this->facts($rows + ['Problem' => $entry->problem ?? 'nothing usable found']);
 
-            return View::page($context, 'Backup ' . $base, $body, '/profiles');
+            return View::page($context, 'Backup ' . $base, $body, '/');
         }
         $m = $sidecar->manifest;
         $rows += [
@@ -224,7 +224,7 @@ final class CatalogController
             $body .= '<h2>Not part of this backup</h2><p class="hint">Stored routines, events and sequences of the database are not backed up.</p><ul>' . $items . '</ul>';
         }
 
-        return View::page($context, 'Backup ' . $base, $body, '/profiles');
+        return View::page($context, 'Backup ' . $base, $body, '/');
     }
 
     /**
@@ -301,7 +301,7 @@ final class CatalogController
             . '<p>This removes ' . Html::e($files) . ' from the storage directory. <strong>It cannot be undone.</strong> The site itself is not touched.</p>'
             . View::form($context, "/profiles/$profileId/backups/$base/delete", '<button type="submit" class="danger">Delete the backup</button> <a href="' . Html::e($context->urls->to("/profiles/$profileId")) . '">Cancel</a>');
 
-        return View::page($context, 'Delete ' . $base, $body, '/profiles');
+        return View::page($context, 'Delete ' . $base, $body, '/');
     }
 
     /**
@@ -435,7 +435,7 @@ final class CatalogController
             $title = $problems === [] ? 'Check finished: intact' : 'Check finished: NOT intact';
         }
 
-        return View::page($context, $title, $body, '/profiles');
+        return View::page($context, $title, $body, '/');
     }
 
     /**
@@ -554,7 +554,7 @@ final class CatalogController
 
     private function missing(Context $context): Response
     {
-        return View::page($context, 'Not found', '<p>There is no such backup or check. <a href="' . Html::e($context->urls->to('/profiles')) . '">Back to the profiles</a>.</p>', '/profiles', 404);
+        return View::page($context, 'Not found', '<p>There is no such backup or check. <a href="' . Html::e($context->urls->to('/')) . '">Back to the dashboard</a>.</p>', '/', 404);
     }
 
     /**

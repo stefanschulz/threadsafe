@@ -46,7 +46,7 @@ final class RestoreController
             $entry = null;
         }
         if ($entry === null || $entry->sidecar === null || $entry->condition === BackupEntry::UNFINISHED || $entry->condition === BackupEntry::UNKNOWN) {
-            return View::page($context, 'Not found', '<p>There is no such backup. <a href="' . Html::e($context->urls->to('/profiles')) . '">Back to the profiles</a>.</p>', '/profiles', 404);
+            return View::page($context, 'Not found', '<p>There is no such backup. <a href="' . Html::e($context->urls->to('/')) . '">Back to the dashboard</a>.</p>', '/', 404);
         }
         $profileId = $params['id'] ?? '';
         $base = $entry->name->base();
@@ -74,7 +74,7 @@ final class RestoreController
             . '<p class="hint">With shell access the same restore runs on the command line: <code>php threadsafe-restore.php restore ARCHIVE --root=DIR ...</code> (no key needed' . ($entry->sidecar->encryption !== null ? ' for the tool; the encrypted backup needs <code>--identity-file=KEYFILE</code> or <code>--passphrase-file=FILE</code>' : '') . '). See docs/RESTORE.md for everything it checks and what to do when it refuses.</p>'
             . '<p><a href="' . Html::e($context->urls->to("/profiles/$profileId/backups/$base")) . '">Back to the backup</a></p>';
 
-        return View::page($context, 'Restore ' . $base, $body, '/profiles');
+        return View::page($context, 'Restore ' . $base, $body, '/');
     }
 
     private function tools(Context $context): string
@@ -96,7 +96,7 @@ final class RestoreController
         try {
             $path = $this->kit()->restorePhp();
         } catch (RuntimeException $e) {
-            return View::page($context, 'The tool cannot be built', '<p class="flash error" role="alert">' . Html::e($e->getMessage()) . '</p>', '/profiles', 500);
+            return View::page($context, 'The tool cannot be built', '<p class="flash error" role="alert">' . Html::e($e->getMessage()) . '</p>', '/', 500);
         }
         $this->services->audit->record('restore.tool', $context->user() ?? '-', $context->request->remoteAddress);
 
@@ -118,9 +118,9 @@ final class RestoreController
                 . '<p>Put it into a file named <code>threadsafe-restore-key.php</code> next to <code>threadsafe-restore.php</code>, with exactly this content:</p>'
                 . '<pre><code>' . Html::e(RestoreKit::keyFile($key)) . '</code></pre>'
                 . '<p class="hint">It is a PHP file on purpose: a plain text file would be handed out to anyone who asks for it. Delete it when the restore is done.</p>'
-                . '<p><a href="' . Html::e($context->urls->to('/profiles')) . '">Back to the profiles</a></p>';
+                . '<p><a href="' . Html::e($context->urls->to('/')) . '">Back to the dashboard</a></p>';
 
-            return View::page($context, 'A new restore key', $body, '/profiles');
+            return View::page($context, 'A new restore key', $body, '/');
         }
 
         return new Response(200, [

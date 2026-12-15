@@ -71,7 +71,7 @@ final class DownloadController
             . '<p class="hint">After a download, compare its checksum with the one above: <code>sha256sum FILE</code> (Linux, macOS), <code>certutil -hashfile FILE SHA256</code> (Windows). A download that broke is resumed by most browsers and by <code>curl -C -</code>.</p>'
             . '<p><a href="' . Html::e($context->urls->to("/profiles/$profileId/backups/$base")) . '">Back to the backup</a></p>';
 
-        return View::page($context, 'Download ' . $base, $body, '/profiles');
+        return View::page($context, 'Download ' . $base, $body, '/');
     }
 
     /**
@@ -182,7 +182,7 @@ final class DownloadController
 
     private function missing(Context $context): Response
     {
-        return View::page($context, 'Not found', '<p>There is no such backup or part. <a href="' . Html::e($context->urls->to('/profiles')) . '">Back to the profiles</a>.</p>', '/profiles', 404);
+        return View::page($context, 'Not found', '<p>There is no such backup or part. <a href="' . Html::e($context->urls->to('/')) . '">Back to the dashboard</a>.</p>', '/', 404);
     }
 
     private function service(): CatalogService

@@ -84,7 +84,7 @@ final class PasskeyRequirementTest extends TestCase
         $this->config('web.requireTwoFactor', true);
         $this->browser->login();
 
-        $answer = $this->browser->get('/profiles');
+        $answer = $this->browser->get('/');
 
         self::assertSame(303, $answer->status);
         self::assertSame('/security', $answer->header('Location'));
@@ -95,11 +95,11 @@ final class PasskeyRequirementTest extends TestCase
     {
         $this->config('web.requireTwoFactor', true);
         $this->browser->login();
-        self::assertSame(303, $this->browser->get('/profiles')->status);
+        self::assertSame(303, $this->browser->get('/')->status);
 
         self::assertSame(200, $this->registerThroughThePage($this->browser, $this->device()), 'the routes of the passkeys are open to a login that waits for its second factor');
 
-        self::assertSame(200, $this->browser->get('/profiles')->status);
+        self::assertSame(200, $this->browser->get('/')->status);
     }
 
     public function testRenamingAndRemovingStayShutUntilTheRequirementIsMet(): void
@@ -117,8 +117,8 @@ final class PasskeyRequirementTest extends TestCase
         $this->config('web.requireTwoFactor', true);
         $this->browser->login();
 
-        self::assertSame(303, $this->browser->get('/profiles')->status, 'a password alone is one factor, however many passkeys there are');
-        self::assertSame('/security', $this->browser->get('/profiles')->header('Location'));
+        self::assertSame(303, $this->browser->get('/')->status, 'a password alone is one factor, however many passkeys there are');
+        self::assertSame('/security', $this->browser->get('/')->header('Location'));
     }
 
     public function testALoginWithAPasskeyMeetsTheRequirement(): void
@@ -128,7 +128,7 @@ final class PasskeyRequirementTest extends TestCase
 
         $visitor = $this->visitorWithAPasskeyLogin();
 
-        self::assertSame(200, $visitor->get('/profiles')->status, 'two factors in one step: nothing is in the way');
+        self::assertSame(200, $visitor->get('/')->status, 'two factors in one step: nothing is in the way');
     }
 
     /** A browser that has logged in with the passkey that `stored()` put into the file. */

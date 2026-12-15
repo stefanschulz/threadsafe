@@ -34,11 +34,11 @@ final class MenuAndThemeTest extends TestCase
 
     public function testTheMenuHasAnIconAndANameForEveryEntryAndMarksThePage(): void
     {
-        $page = $this->browser->get('/profiles')->body;
+        $page = $this->browser->get('/')->body;
 
         self::assertMatchesRegularExpression('~<aside class="side" aria-label="Menu" data-cookie-path="/">~', $page);
         self::assertStringContainsString('<nav id="side-nav" aria-label="Main">', $page);
-        foreach (['Dashboard' => '/', 'Profiles' => '/profiles', 'System' => '/system'] as $name => $route) {
+        foreach (['Dashboard' => '/', 'System' => '/system'] as $name => $route) {
             self::assertMatchesRegularExpression('~<a href="' . preg_quote($route, '~') . '" title="' . $name . '"[^>]*><svg class="icon"[^>]*aria-hidden="true"[^>]*>.*?</svg><span class="side-label">' . $name . '</span></a>~', $page, $name);
         }
         self::assertSame(1, substr_count($page, 'aria-current="page"'));

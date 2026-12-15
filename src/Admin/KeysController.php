@@ -64,7 +64,7 @@ final class KeysController
             . View::form($context, "/profiles/$id/keys/new", '<button type="submit">Make a key pair</button> <a href="' . Html::e($context->urls->to("/profiles/$id")) . '">Back to the profile</a>')
             . '<p class="hint">You may also make the pair on your own computer (<code>age-keygen</code>, or <code>threadsafe keys generate</code>) and enter only the public key in the profile; then the secret key never touches this server.</p>';
 
-        return View::page($context, 'Keys of ' . $profile->name, $body, '/profiles');
+        return View::page($context, 'Keys of ' . $profile->name, $body, '/');
     }
 
     /**
@@ -104,7 +104,7 @@ final class KeysController
                 'wide',
             );
 
-        return View::page($context, 'New key pair for ' . $profile->name, $body, '/profiles');
+        return View::page($context, 'New key pair for ' . $profile->name, $body, '/');
     }
 
     /**
@@ -163,7 +163,7 @@ final class KeysController
             . View::form($context, '/keys/new', '<button type="submit">Make a key pair</button> <a href="' . Html::e($context->urls->to('/new-remote-profile')) . '">Back to the new site</a>')
             . '<p class="hint">You may also make the pair on your own computer (<code>age-keygen</code>) and enter only the public key on the site; then the secret key never touches this server.</p>';
 
-        return View::page($context, 'A key pair for a site with an agent', $body, '/profiles');
+        return View::page($context, 'A key pair for a site with an agent', $body, '/');
     }
 
     /**
@@ -189,7 +189,7 @@ final class KeysController
             . '</div>'
             . '<p><a class="button secondary" href="' . Html::e($context->urls->to('/new-remote-profile')) . '">Back to the new site</a></p>';
 
-        return View::page($context, 'Your new key pair', $body, '/profiles');
+        return View::page($context, 'Your new key pair', $body, '/');
     }
 
     private function service(): ProfileService
@@ -208,6 +208,6 @@ final class KeysController
 
     private function missing(Context $context): Response
     {
-        return View::page($context, 'Not found', '<p>There is no such profile. <a href="' . Html::e($context->urls->to('/profiles')) . '">Back to the profiles</a>.</p>', '/profiles', 404);
+        return View::page($context, 'Not found', '<p>There is no such profile. <a href="' . Html::e($context->urls->to('/')) . '">Back to the dashboard</a>.</p>', '/', 404);
     }
 }
