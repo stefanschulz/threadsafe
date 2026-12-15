@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-15
+
+**The dashboard is the list of sites** (a change of the web interface only): the page *Profiles* is gone and the content is wider. Nothing changes for the backups, the schedules, the API or the agents. Proven by the unit tests, by the web phases of the Docker stack on MariaDB 10.11 (4b, 4h, 4k) and by a look in the browser, in both colour schemes; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8, the contrast audit of the new card.
+
 ### Changed
 
 - **The page *Profiles* is gone; the dashboard is the list.** It did nothing the dashboard did not, except for the way to *New site with an agent*, the paths, the retention and the encryption of each profile, and the naming of a damaged profile file. The two ways to a new site (**New profile**, **New site with an agent**) are buttons at the top of the dashboard, in sight however many sites there are; the empty tile after the last card is gone (it is shown only while there are no sites). Every card has three lines with an icon each: the last backup, the next one (*not scheduled*, *paused*) and the schedule in words. A damaged profile file has a card of its own. `/profiles` leads to the dashboard. The paths, the retention and the encryption of a profile are on the page of the profile.
