@@ -392,6 +392,141 @@ final class RemoteBackupRunTest extends TestCase
         self::assertSame([], $this->backupFiles(), 'nothing of ' . $name . ' was fetched');
     }
 
+    // ------------------------------------------------------------------------------------------------- the name of a fetched backup
+
+    /**
+     * A whole backup in the central storage, as an earlier run left it.
+     *
+     * @return array{string, array<string, string>} the name of the backup and its files with their contents
+     */
+    private function backupThatIsHere(): array
+    {
+        $service = $this->service();
+        $this->runToTheEnd($service, $service->startWeb('shop'));
+        $name = $this->catalog()->backups('shop')[0]->name->base();
+        $files = [];
+        foreach ($this->backupFiles() as $file) {
+            if (!str_ends_with($file, '.json')) {
+                file_put_contents($this->storage . '/' . $file, 'kept here');
+            }
+            $files[$file] = (string) file_get_contents($this->storage . '/' . $file);
+        }
+        foreach ($service->runs() as $run) {
+            $service->dismiss($run->id);
+        }
+
+        return [$name, $files];
+    }
+
+    private function theSiteAnswersWith(string $name): void
+    {
+        $this->host->transport->intercept = static fn (string $action): ?AgentResponse => $action === 'tick'
+            ? new AgentResponse(200, body: (string) json_encode(['status' => 'finished', 'backup' => $name, 'percent' => 100, 'progress' => '', 'error' => '']))
+            : null;
+    }
+
+    /** @param array<string, string> $files */
+    private function assertUnchanged(array $files): void
+    {
+        self::assertSame(array_keys($files), $this->backupFiles());
+        foreach ($files as $file => $content) {
+            self::assertSame($content, file_get_contents($this->storage . '/' . $file), $file);
+        }
+    }
+
+    public function testANameIsTakenOnce(): void
+    {
+        [$name, $files] = $this->backupThatIsHere();
+        $this->theSiteAnswersWith($name);
+        $service = $this->service();
+
+        try {
+            $this->runToTheEnd($service, $service->startWeb('shop'));
+            self::fail('the name is taken');
+        } catch (GuardFailed $e) {
+            self::assertStringContainsString('already holds files under that name', $e->getMessage());
+        }
+        $this->assertUnchanged($files);
+        self::assertSame([], glob($this->storage . '/.work-*') ?: []);
+    }
+
+    public function testAFailedRunCleansUpItsOwnFilesOnly(): void
+    {
+        [$name, $files] = $this->backupThatIsHere();
+        $this->theSiteAnswersWith($name);
+        $finished = $this->host->transport->intercept;
+        self::assertNotNull($finished);
+        $this->host->transport->intercept = static fn (string $action): ?AgentResponse => $action === 'part'
+            ? new AgentResponse(404, body: (string) json_encode(['error' => 'no-part', 'message' => 'There is no such part.']))
+            : $finished($action);
+        $this->budget = new Budget(0.0);
+        $service = $this->service();
+
+        try {
+            $this->runToTheEnd($service, $service->startWeb('shop'));
+            self::fail('the run must fail');
+        } catch (GuardFailed | StepFailed) {
+        }
+        $this->assertUnchanged($files);
+    }
+
+    public function testGivingUpCleansUpItsOwnFilesOnly(): void
+    {
+        $this->budget = new Budget(0.0);
+        $service = $this->service();
+        $run = $service->startWeb('shop');
+        $name = '';
+        for ($i = 0; $i < 100 && $name === ''; ++$i) {
+            $name = BackupState::fromArray($service->tick($run->id)->state)->backup;
+        }
+        self::assertNotSame('', $name, 'the run has taken a name');
+
+        // the work directory was cleared away in the meantime
+        $work = $this->storage . '/.work-' . $name;
+        foreach (array_diff(scandir($work) ?: [], ['.', '..']) as $file) {
+            unlink($work . '/' . $file);
+        }
+        rmdir($work);
+        file_put_contents($this->storage . '/' . $name . '.zip', 'kept here');
+
+        $service->abandon($run->id);
+
+        self::assertSame('kept here', file_get_contents($this->storage . '/' . $name . '.zip'));
+    }
+
+    public function testABackupThatAnotherRunIsFetchingIsNotTakenUp(): void
+    {
+        $left = $this->host->backup();
+        mkdir($this->storage . '/.work-' . $left);
+        file_put_contents($this->storage . '/.work-' . $left . '/.owner', 'another run');
+        $this->host->now += 2;
+        $this->host->transport->log = [];
+        $service = $this->service();
+
+        $this->runToTheEnd($service, $service->startWeb('shop'));
+
+        self::assertContains('start', $this->asked(), 'a new backup was made instead');
+        self::assertFileDoesNotExist($this->storage . '/' . $left . '.json');
+        self::assertSame('another run', file_get_contents($this->storage . '/.work-' . $left . '/.owner'));
+    }
+
+    public function testTheSidecarFileOfAFetchedBackupIsSettledHere(): void
+    {
+        $left = $this->host->backup();
+        $file = $this->host->workspace->storage() . '/' . $left . '.json';
+        $sidecar = json_decode((string) file_get_contents($file), true);
+        self::assertIsArray($sidecar);
+        file_put_contents($file, json_encode([...$sidecar, 'pinned' => true, 'source' => 'request']));
+        $service = $this->service();
+
+        $this->runToTheEnd($service, $service->startWeb('shop'));
+
+        $entry = $this->catalog()->backups('shop')[0];
+        self::assertSame($left, $entry->name->base());
+        self::assertFalse($entry->sidecar?->pinned);
+        self::assertSame('manual', $entry->sidecar->source);
+    }
+
     // ------------------------------------------------------------------------------------------------- giving up
 
     public function testGivingUpAsksTheSiteToGiveUpItsRunAndRemovesWhatWasFetched(): void

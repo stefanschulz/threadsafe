@@ -45,6 +45,9 @@ final class RemoteBackupRun
     /** The largest sidecar file that is fetched (one of an encrypted backup has 3 KB; it is kept in memory whenever the catalog lists the backup). */
     public const int MAX_SIDECAR = 4194304;
 
+    /** The file in the work directory of a backup that says which run fetches it. */
+    private const string OWNER_FILE = '.owner';
+
     private readonly Closure $clock;
 
     /** @var Closure(int): void */
@@ -74,7 +77,7 @@ final class RemoteBackupRun
      */
     public static function initial(): array
     {
-        return ['step' => 'start', 'run' => '', 'backup' => '', 'parts' => [], 'sidecar' => null, 'percent' => 0, 'retries' => 0, 'doneTries' => 0, 'waitUntil' => 0, 'lastError' => '', 'caughtUp' => false];
+        return ['step' => 'start', 'token' => bin2hex(random_bytes(16)), 'run' => '', 'backup' => '', 'parts' => [], 'sidecar' => null, 'percent' => 0, 'retries' => 0, 'doneTries' => 0, 'waitUntil' => 0, 'lastError' => '', 'caughtUp' => false];
     }
 
     public function tick(BackupState $s, Budget $budget): TickOutcome
@@ -124,7 +127,7 @@ final class RemoteBackupRun
     }
 
     /**
-     * Gives a run up: asks the agent to give its run up (as far as that is still going) and removes what was fetched.
+     * Gives a run up: asks the agent to give its run up (as far as that is still going) and removes what this run fetched.
      */
     public function abandon(BackupState $s): void
     {
@@ -135,8 +138,9 @@ final class RemoteBackupRun
                 ($this->clients)($profile->remote)->abort($r['run']);
             }
             $name = BackupName::parse($s->backup);
-            if ($name !== null) {
-                (new LocalStorage($profile->storage))->removeBackup($name);
+            $storage = new LocalStorage($profile->storage);
+            if ($name !== null && $this->owns($storage, $name, $r)) {
+                $storage->removeBackup($name);
             }
         } catch (Throwable) {
             // the site cannot be reached, or there is nothing left to remove: nothing to be done about either
@@ -160,7 +164,7 @@ final class RemoteBackupRun
             'run' => $this->run($client, $r),
             'list' => $this->list($s, $profile, $client, $r),
             'pull' => $this->pull($profile, $client, $r, $budget),
-            'store' => $this->store($profile, $r),
+            'store' => $this->store($s, $profile, $r),
             'done' => $this->done($s, $client, $r),
             default => $this->finish($s, $profile, $r),
         };
@@ -192,6 +196,7 @@ final class RemoteBackupRun
         foreach ($client->backups() as $entry) {
             $name = BackupName::parse($entry['backup']);
             if ($entry['complete'] && $name !== null && $name->profile === $profile->id && !isset($have[$entry['backup']])
+                && (!$storage->holds($name) || $this->owns($storage, $name, $r))
                 && ($this->clock)() - $name->time->getTimestamp() <= self::CATCH_UP_SECONDS) {
                 $r['backup'] = $entry['backup'];
                 $r['step'] = 'list';
@@ -276,6 +281,7 @@ final class RemoteBackupRun
         if ($free !== false && $total > $free && !$s->force) {
             throw new GuardFailed(sprintf('The storage "%s" has room for %s and the backup is %s: make room, or start the backup with --force.', $storage->directory(), $this->bytes((int) $free), $this->bytes($total)));
         }
+        $this->claim($storage, $name, $r);
         $s->backup = $name->base();
         $r['parts'] = $files;
         $r['sidecar'] = ['file' => $sidecar['file'], 'size' => $sidecar['size'], 'sha256' => $sidecar['sha256'], 'fetched' => false];
@@ -299,10 +305,8 @@ final class RemoteBackupRun
             throw new StepFailed('The state of the run has no backup.');
         }
         $storage = new LocalStorage($profile->storage);
+        $this->assertOwned($storage, $name, $r);
         $work = $storage->workDirectory($name);
-        if (!is_dir($work) && !@mkdir($work, 0700, true) && !is_dir($work)) {
-            throw new StepFailed("Cannot make the work directory \"$work\".");
-        }
         $items = [...$r['parts'], $r['sidecar']];
         foreach ($items as $index => $item) {
             if ($item['fetched']) {
@@ -330,13 +334,14 @@ final class RemoteBackupRun
      *
      * @param array<string, mixed> $r
      */
-    private function store(SiteProfile $profile, array &$r): string
+    private function store(BackupState $s, SiteProfile $profile, array &$r): string
     {
         $name = BackupName::parse((string) $r['backup']);
         if ($name === null) {
             throw new StepFailed('The state of the run has no backup.');
         }
         $storage = new LocalStorage($profile->storage);
+        $this->assertOwned($storage, $name, $r);
         $work = $storage->workDirectory($name);
         foreach ([...$r['parts'], $r['sidecar']] as $item) {
             $from = $work . '/' . $item['file'];
@@ -348,7 +353,7 @@ final class RemoteBackupRun
                 throw new StepFailed("The file \"{$item['file']}\" is neither in the work directory nor in the storage.");
             }
         }
-        $storage->removeWorkDirectory($name);
+        $this->settle($s, $storage, $name);
         $r['step'] = 'done';
         $r['percent'] = 97;
 
@@ -389,14 +394,12 @@ final class RemoteBackupRun
             throw new StepFailed('The state of the run has no backup.');
         }
         $storage = new LocalStorage($profile->storage);
+        if ($this->owns($storage, $name, $r)) {
+            $storage->removeWorkDirectory($name);
+        }
         $sidecar = null;
         try {
             $sidecar = $storage->readSidecar($name);
-            // the site's agent does not know that the backup was asked for here; retention counts such backups apart
-            if ($s->source === 'request' && $sidecar->source !== 'request') {
-                $sidecar = $sidecar->withSource('request');
-                $storage->writeSidecar($name, $sidecar);
-            }
         } catch (Throwable) {
             // an encrypted backup has the minimal sidecar file, which reads fine; a file that cannot be read is told by the catalog later
         }
@@ -424,6 +427,71 @@ final class RemoteBackupRun
     }
 
     // ------------------------------------------------------------------------------------------------- helpers
+
+    /**
+     * Takes the name of a backup for this run, before anything is fetched. A run works under a name that was free when it took it.
+     *
+     * @param array<string, mixed> $r
+     *
+     * @throws GuardFailed|StepFailed
+     */
+    private function claim(LocalStorage $storage, BackupName $name, array $r): void
+    {
+        if ($this->owns($storage, $name, $r)) {
+            return;   // the same run, continued after a process that died
+        }
+        if ($storage->holds($name)) {
+            throw new GuardFailed('The site names the backup "' . $name->base() . '", and the storage "' . $storage->directory() . '" already holds files under that name. Nothing was fetched and nothing was changed. If an earlier transfer of this backup was interrupted, continue it or give it up first; otherwise check the site.');
+        }
+        $token = (string) ($r['token'] ?? '');
+        $file = $storage->workDirectory($name) . '/' . self::OWNER_FILE;
+        if ($token === '' || @file_put_contents($file, $token) !== strlen($token)) {
+            throw new StepFailed("Cannot write \"$file\".");
+        }
+    }
+
+    /**
+     * @param array<array-key, mixed> $r
+     */
+    private function owns(LocalStorage $storage, BackupName $name, array $r): bool
+    {
+        $token = $r['token'] ?? null;
+        $file = $storage->directory() . '/.work-' . $name->base() . '/' . self::OWNER_FILE;
+        $held = is_file($file) ? @file_get_contents($file) : false;
+
+        return is_string($token) && $token !== '' && is_string($held) && hash_equals($token, $held);
+    }
+
+    /**
+     * @param array<string, mixed> $r
+     *
+     * @throws GuardFailed
+     */
+    private function assertOwned(LocalStorage $storage, BackupName $name, array $r): void
+    {
+        if (!$this->owns($storage, $name, $r)) {
+            throw new GuardFailed('The work directory of the backup "' . $name->base() . '" is gone or belongs to another run. Nothing was changed; start a new backup.');
+        }
+    }
+
+    /**
+     * Sets what belongs to this side in the sidecar file of a fetched backup: it starts unpinned, and whether it counts as requested follows from this run.
+     */
+    private function settle(BackupState $s, LocalStorage $storage, BackupName $name): void
+    {
+        try {
+            $sidecar = $storage->readSidecar($name);
+        } catch (Throwable) {
+            return;   // a sidecar file that cannot be read is neither pinned nor requested; the catalog tells about it
+        }
+        $settled = $sidecar->pinned ? $sidecar->withPinned(false) : $sidecar;
+        if (($s->source === 'request') !== ($settled->source === 'request')) {
+            $settled = $settled->withSource($s->source);
+        }
+        if ($settled !== $sidecar) {
+            $storage->writeSidecar($name, $settled);
+        }
+    }
 
     /**
      * What to do about a failure of a call: the ones that may pass are tried again after a pause that doubles, the others end the run.

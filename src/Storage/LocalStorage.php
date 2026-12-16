@@ -169,6 +169,12 @@ final class LocalStorage
         return [...$parts, ...$others];
     }
 
+    /** Whether anything is here under the name of a backup: a part (finished or not), the sidecar file or the work directory. */
+    public function holds(BackupName $name): bool
+    {
+        return $this->files($name) !== [] || file_exists($this->directory . '/.work-' . $name->base());
+    }
+
     /**
      * Deletes everything of a backup: parts, unfinished parts, sidecar file and work directory.
      */
