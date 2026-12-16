@@ -36,6 +36,9 @@ final class ApiQueue
     /** How long an ended job is kept: a client may still ask about it, and hold its backup. */
     private const int KEEP = 30 * 86400;
 
+    /** How many ended jobs for which nothing was made are kept per client and profile; the ones asked about least recently go first. */
+    public const int KEEP_UNMADE = 100;
+
     private readonly ApiJobStore $jobs;
 
     /**
@@ -74,6 +77,8 @@ final class ApiQueue
             $id = bin2hex(random_bytes(12));
             $new = new ApiJob($id, $client->name, $profile, $requestId, $reason, ApiJob::QUEUED, $now, $now);
             if ($young !== null) {
+                self::makeRoom($jobs, $client->name, $profile);
+
                 return $jobs[$id] = $new->with(['state' => ApiJob::DONE, 'backup' => $young]);
             }
             $wait = 0;
@@ -94,6 +99,20 @@ final class ApiQueue
 
             return $jobs[$id] = $new;
         });
+    }
+
+    /**
+     * Forgets ended jobs without a backup of their own so that one more fits under {@see KEEP_UNMADE}: such a job costs a call and nothing else.
+     *
+     * @param array<string, ApiJob> $jobs
+     */
+    private static function makeRoom(array &$jobs, string $client, string $profile): void
+    {
+        $ended = array_filter($jobs, static fn (ApiJob $job): bool => $job->client === $client && $job->profile === $profile && !$job->isOpen() && !$job->made);
+        uasort($ended, static fn (ApiJob $a, ApiJob $b): int => max($a->seen, $a->created) <=> max($b->seen, $b->created));
+        foreach (array_slice(array_keys($ended), 0, max(0, count($ended) - self::KEEP_UNMADE + 1)) as $id) {
+            unset($jobs[$id]);
+        }
     }
 
     /**

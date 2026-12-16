@@ -55,6 +55,62 @@ final class AuditLog
     }
 
     /**
+     * Writes an entry of a kind that can come in any number (something that a visitor or a client can cause as often as it likes): the first
+     * `$perHour` of a bucket are written, then one line that says so, and the rest of the hour is only counted. The first entry of a later
+     * hour carries the count as `notWritten`.
+     *
+     * @param array<string, mixed> $context
+     */
+    public function recordLimited(string $bucket, int $perHour, string $event, string $user = '-', string $address = '', array $context = []): void
+    {
+        $directory = dirname($this->file);
+        if (!is_dir($directory)) {
+            @mkdir($directory, 0700, true);
+        }
+        $path = $directory . '/audit-limits.json';
+        $handle = @fopen($path, 'c+');
+        if ($handle === false || !flock($handle, LOCK_EX)) {
+            if ($handle !== false) {
+                fclose($handle);
+            }
+            $this->record($event, $user, $address, $context);
+
+            return;
+        }
+        $now = ($this->clock)();
+        try {
+            $state = json_decode((string) stream_get_contents($handle), true);
+            $state = is_array($state) ? $state : [];
+            $seen = $state[$bucket] ?? null;
+            $since = is_array($seen) && is_int($seen['since'] ?? null) ? $seen['since'] : null;
+            $count = is_array($seen) && is_int($seen['count'] ?? null) ? $seen['count'] : 0;
+            if ($since === null || $now - $since >= 3600 || $now < $since) {
+                if ($count > $perHour) {
+                    $context['notWritten'] = $count - $perHour;
+                }
+                $since = $now;
+                $count = 0;
+            }
+            ++$count;
+            $state[$bucket] = ['since' => $since, 'count' => $count];
+            rewind($handle);
+            ftruncate($handle, 0);
+            fwrite($handle, (string) json_encode($state));
+            fflush($handle);
+            @chmod($path, 0600);
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+
+        if ($count <= $perHour) {
+            $this->record($event, $user, $address, $context);
+        } elseif ($count === $perHour + 1) {
+            $this->record('audit.limited', '-', '', ['of' => $event, 'note' => "more than $perHour within an hour; further ones are counted and not written until the hour is over"]);
+        }
+    }
+
+    /**
      * The newest entries, newest first.
      *
      * @return list<array<string, mixed>>

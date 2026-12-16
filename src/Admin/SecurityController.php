@@ -237,7 +237,7 @@ final class SecurityController
         try {
             $host = $this->services->passkeyHost($context->request);
             $credential = $host->relyingParty()->verifyRegistration(Base64Url::decode($pending['challenge']), $answer, array_map(static fn ($c): string => $c->id, $store->credentials()));
-            $store->add($user, $host->rpId, Base64Url::decode($pending['handle']), $credential, $pending['name']);
+            $store->add($user, $host->rpId, Base64Url::decode($pending['handle']), $credential, $pending['name'], $this->services->config->passkeyOrigin() === '' ? $host->origin : null);
         } catch (PasskeyStoreException $e) {
             return Response::json(['error' => $e->getMessage()], 409);
         } catch (PasskeyException $e) {

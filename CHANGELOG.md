@@ -6,6 +6,21 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-16
+
+A security release. Updating is recommended. **A site with an agent needs the new agent for two of the fixes:** upload the 1.6.2 ZIP of the connector (WordPress, PrestaShop or Joomla) over the installed one, or replace `threadsafe-backup.php` where the tool is used by itself; the pairing, the settings and the archives stay. **Passkeys on a port other than 443:** passkeys that exist are used at the usual https port; if the interface is opened at another one, set `web.passkeyOrigin` to that address before you log in with a passkey again, or add the passkey again there ([docs/WEB.md](docs/WEB.md), "Passkeys").
+
+### Security
+
+- A new password ends the sessions that were made under the old one.
+- The login with a passkey is stricter about the address it is used at, and asking for one stores nothing on the server.
+- Entries of the audit log that can come in any number are limited per hour, and calls of the API that change nothing are not written.
+- The jobs of the API that are answered with an existing backup take a limited place.
+- The number of backups made on request stays limited while other retention rules wait for their go-ahead.
+- The agent removes backups from its host only when the confirmed backup is whole there.
+- A pairing form of the agent that is refused changes none of its settings.
+- The part names in the sidecar file of a backup are checked before they are used.
+
 ## [1.6.1] - 2026-12-16
 
 **Security fixes. Please update**: the ThreadSafe installation, and the connector on every Joomla site and every PrestaShop shop that has one (upload the new ZIP over the installed one; the pairing, the settings and the archives stay). The WordPress plugin has no change of its own. Proven by the unit tests and by the Docker stack on MariaDB 10.11 (phases 1 to 4h, with the web interface, the agent, the API, the three connectors and the passkeys); not run: phases 5 to 9, the Docker stack on MySQL 8.4 and MariaDB 11.8.

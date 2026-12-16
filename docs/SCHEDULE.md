@@ -126,7 +126,7 @@ php bin/threadsafe retention shop              # delete it, and confirm these ru
 
 The profile page shows the same list before anything is deleted. Every deletion is an audit entry (`retention.deleted`) with the rule that caused it. A pin lives in the sidecar file; a sidecar file that is made again from the archive has lost it, and an encrypted backup's sidecar cannot be made again at all ([ENCRYPTION.md](ENCRYPTION.md)).
 
-**Backups made on request** (source `request`, [API.md](API.md)) are counted apart: they do not count towards `keep`, and at most `keepRequested` of them stay (**3** if the profile does not say; `profile edit --keep-requested=N`, no field in the browser yet). `maxAgeDays` and `maxBytes` apply to them as to all others. This limit applies to a profile without any rules too, and there without a go-ahead; it removes no other backup. A client can hold such a backup, which pins it.
+**Backups made on request** (source `request`, [API.md](API.md)) are counted apart: they do not count towards `keep`, and at most `keepRequested` of them stay (**3** if the profile does not say; `profile edit --keep-requested=N`, no field in the browser yet). `maxAgeDays` and `maxBytes` apply to them as to all others. This limit applies to a profile without any rules too, and there without a go-ahead; it removes no other backup. It does not wait for the go-ahead of other rules either: while they wait, the newest 3 (or `keepRequested`, if that is more) stay. A client can hold such a backup, which pins it.
 
 ## 6. Settings and files
 

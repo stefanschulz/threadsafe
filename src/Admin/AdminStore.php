@@ -49,7 +49,7 @@ final class AdminStore
         }
         if (password_needs_rehash($hash, self::algorithm())) {
             try {
-                $this->setPassword($user, $password);
+                $this->setPassword($user, $password, false);
             } catch (ConfigException) {
                 // a file that cannot be written must not keep the right password out
             }
@@ -61,9 +61,11 @@ final class AdminStore
     /**
      * Sets or changes the password of a user.
      *
+     * @param bool $endSessions whether the logins that exist end with it ({@see epoch()}); false only for a new hash of the same password
+     *
      * @throws ConfigException the password is not acceptable or the file cannot be written
      */
-    public function setPassword(string $user, string $password): void
+    public function setPassword(string $user, string $password, bool $endSessions = true): void
     {
         if (strlen($password) < self::MIN_PASSWORD_LENGTH) {
             throw new ConfigException('The password must have at least ' . self::MIN_PASSWORD_LENGTH . ' characters.');
@@ -76,12 +78,32 @@ final class AdminStore
         }
 
         $users = $this->users();
-        $users[$user] = ['hash' => password_hash($password, self::algorithm()), 'changed' => gmdate('Y-m-d\TH:i:s\Z')];
+        $epoch = $endSessions ? bin2hex(random_bytes(8)) : ($users[$user]['epoch'] ?? '');
+        $users[$user] = ['hash' => password_hash($password, self::algorithm()), 'changed' => gmdate('Y-m-d\TH:i:s\Z'), 'epoch' => $epoch];
         $list = [];
         foreach ($users as $name => $entry) {
-            $list[] = ['name' => $name, 'hash' => $entry['hash'], 'changed' => $entry['changed']];
+            $list[] = ['name' => $name, 'hash' => $entry['hash'], 'changed' => $entry['changed']] + ($entry['epoch'] !== '' ? ['epoch' => $entry['epoch']] : []);
         }
         $this->write(['users' => $list]);
+    }
+
+    /**
+     * What a session of this user must carry to be valid: it is new with every change of the password. Empty for a password that was last set
+     * by a version that did not know of it.
+     */
+    public function epoch(string $user): string
+    {
+        return $this->users()[$user]['epoch'] ?? '';
+    }
+
+    /**
+     * A key for one purpose, derived from what only this installation knows (the password hash of the user); null without that user.
+     */
+    public function derivedKey(string $user, string $purpose): ?string
+    {
+        $hash = $this->users()[$user]['hash'] ?? null;
+
+        return $hash === null ? null : hash_hmac('sha256', $purpose, $hash, true);
     }
 
     /** The name of the hash algorithm in use ("argon2id" or "bcrypt"), for the status display. */
@@ -96,7 +118,7 @@ final class AdminStore
     }
 
     /**
-     * @return array<string, array{hash: string, changed: string}>
+     * @return array<string, array{hash: string, changed: string, epoch: string}>
      */
     private function users(): array
     {
@@ -112,7 +134,7 @@ final class AdminStore
         $users = [];
         foreach (is_array($data) && is_array($data['users'] ?? null) ? $data['users'] : [] as $entry) {
             if (is_array($entry) && is_string($entry['name'] ?? null) && is_string($entry['hash'] ?? null) && $entry['hash'] !== '') {
-                $users[$entry['name']] = ['hash' => $entry['hash'], 'changed' => is_string($entry['changed'] ?? null) ? $entry['changed'] : ''];
+                $users[$entry['name']] = ['hash' => $entry['hash'], 'changed' => is_string($entry['changed'] ?? null) ? $entry['changed'] : '', 'epoch' => is_string($entry['epoch'] ?? null) ? $entry['epoch'] : ''];
             }
         }
 

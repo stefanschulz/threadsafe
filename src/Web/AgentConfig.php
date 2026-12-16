@@ -114,6 +114,19 @@ final class AgentConfig
      */
     public function setAllow(array $allow): void
     {
+        $this->data['allow'] = self::checkedAllow($allow);
+        $this->write();
+    }
+
+    /**
+     * @param array<string> $allow
+     *
+     * @return list<string> the entries as they are stored
+     *
+     * @throws InvalidArgumentException an entry is no address and no range
+     */
+    public static function checkedAllow(array $allow): array
+    {
         $clean = [];
         foreach ($allow as $entry) {
             $entry = trim($entry);
@@ -125,7 +138,34 @@ final class AgentConfig
             }
             $clean[] = $entry;
         }
-        $this->data['allow'] = array_values(array_unique($clean));
+
+        return array_values(array_unique($clean));
+    }
+
+    /**
+     * @throws InvalidArgumentException not from 0 to 20
+     */
+    public static function checkKeepOnHost(int $count): void
+    {
+        if ($count < 0 || $count > 20) {
+            throw new InvalidArgumentException('The number of backups that the host keeps is from 0 to 20.');
+        }
+    }
+
+    /**
+     * The settings of the form, all of them or none.
+     *
+     * @param array<string> $allow
+     *
+     * @throws InvalidArgumentException a value is not valid
+     */
+    public function setSettings(array $allow, int $keep, bool $plain): void
+    {
+        $allow = self::checkedAllow($allow);
+        self::checkKeepOnHost($keep);
+        $this->data['allow'] = $allow;
+        $this->data['keepOnHost'] = $keep;
+        $this->data['plain'] = $plain;
         $this->write();
     }
 
@@ -134,9 +174,7 @@ final class AgentConfig
      */
     public function setKeepOnHost(int $count): void
     {
-        if ($count < 0 || $count > 20) {
-            throw new InvalidArgumentException('The number of backups that the host keeps is from 0 to 20.');
-        }
+        self::checkKeepOnHost($count);
         $this->data['keepOnHost'] = $count;
         $this->write();
     }

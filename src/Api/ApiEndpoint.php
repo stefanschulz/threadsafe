@@ -143,7 +143,7 @@ final class ApiEndpoint
         $job = $this->queue()->request($client, $profile, $requestId, $reason, $maxAge);
         if ($job->state === ApiJob::QUEUED) {
             (new AuditLog($this->data . '/audit.log', Config::load($this->data . '/config.json')->auditMaxBytes(), $this->clock))
-                ->record('api.requested', '-', $request->remoteAddress, ['client' => $client->name, 'profile' => $profile, 'job' => $job->id, 'reason' => $reason]);
+                ->recordLimited('api.requested.' . $client->name, 30, 'api.requested', '-', $request->remoteAddress, ['client' => $client->name, 'profile' => $profile, 'job' => $job->id, 'reason' => $reason]);
             $trigger->wake();
         }
 
@@ -172,8 +172,11 @@ final class ApiEndpoint
         }
         $holding = new ApiHolding($this->data, new ProfileStore($this->data . '/profiles'));
         $pinned = $call === 'hold' ? $holding->hold($client, $profile, $backup) : $holding->release($client, $profile, $backup);
-        (new AuditLog($this->data . '/audit.log', Config::load($this->data . '/config.json')->auditMaxBytes(), $this->clock))
-            ->record($call === 'hold' ? 'api.held' : 'api.released', '-', $request->remoteAddress, ['client' => $client->name, 'profile' => $profile, 'backup' => $backup]);
+        if ($holding->changed()) {
+            $event = $call === 'hold' ? 'api.held' : 'api.released';
+            (new AuditLog($this->data . '/audit.log', Config::load($this->data . '/config.json')->auditMaxBytes(), $this->clock))
+                ->recordLimited($event . '.' . $client->name, 60, $event, '-', $request->remoteAddress, ['client' => $client->name, 'profile' => $profile, 'backup' => $backup]);
+        }
 
         return $this->answer(['profile' => $profile, 'backup' => $backup, 'held' => $call === 'hold', 'pinned' => $pinned]);
     }

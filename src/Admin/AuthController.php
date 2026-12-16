@@ -86,6 +86,7 @@ final class AuthController
         $token = $this->newSession($context);
         $data = $this->services->sessions->load($token) ?? [];
         $data['plain'] = self::plainHttp($context);
+        $data['epoch'] = $this->services->admin->epoch($name);
         if ($secondFactor) {
             // not a login yet: a session without a user, which only the page of the code answers to
             $data['pending'] = ['user' => $name, 'since' => ($this->services->clock)(), 'tries' => 0];
@@ -174,6 +175,7 @@ final class AuthController
         $data['user'] = $name;
         $data['plain'] = $plain;
         $data['mfa'] = $recovery ? 'recovery' : 'totp';
+        $data['epoch'] = $this->services->admin->epoch($name);
         $this->services->sessions->save($token, $data);
         if ($recovery) {
             $this->services->audit->record('login.recovery', $name, $request->remoteAddress, ['left' => $left]);
@@ -186,9 +188,9 @@ final class AuthController
     // ------------------------------------------------------------------------------------------------- the login with a passkey
 
     /**
-     * Step 1 of the login with a passkey (docs/PHASE14.md 3.3): a challenge, kept in a session that has no user (so it is no login: only the
-     * answer below can make it one). It is asked for by the login page and by the page of the code, so a session that waits for a code keeps
-     * its wait. Asking grants nothing and counts nowhere; a visitor who has a session of this kind is given the same one again.
+     * Step 1 of the login with a passkey (docs/PHASE14.md 3.3): a challenge. A visitor without a session gets it in a signed cookie
+     * ({@see LoginChallenge}), so that asking stores nothing; a session that waits for a code keeps it beside its wait. Neither is a login:
+     * only the answer below can make one.
      *
      * @param array<string, string> $params
      */
@@ -199,21 +201,32 @@ final class AuthController
             return Response::json(['error' => 'Passkeys cannot be used here.'], 409);
         }
         $challenge = Passkeys::newChallenge();
-        $entry = ['challenge' => Base64Url::encode($challenge), 'since' => ($this->services->clock)()];
         $response = Response::json(['options' => $host->relyingParty()->assertionOptions($challenge)]);
 
         if ($context->session !== null) {
-            $context->session['passkeyLogin'] = $entry;
+            $context->session['passkeyLogin'] = ['challenge' => Base64Url::encode($challenge), 'since' => ($this->services->clock)()];
 
             return $response;
         }
-        $token = $this->services->sessions->create()[0];
-        $data = $this->services->sessions->load($token) ?? [];
-        $data['plain'] = self::plainHttp($context);
-        $data['passkeyLogin'] = $entry;
-        $this->services->sessions->save($token, $data);
+        $challenges = $this->loginChallenge();
+        if ($challenges === null) {
+            return Response::json(['error' => 'Passkeys cannot be used here.'], 409);
+        }
 
-        return $response->withHeader(self::cookie($token, $context));
+        return $response->withHeader(self::challengeCookie($challenges->issue(Base64Url::encode($challenge)), $context));
+    }
+
+    private function loginChallenge(): ?LoginChallenge
+    {
+        $key = $this->services->admin->derivedKey(AdminStore::DEFAULT_USER, 'threadsafe passkey login challenge');
+
+        return $key === null ? null : new LoginChallenge($key, dirname($this->services->configFile()) . '/passkey-challenges.json', self::PENDING_SECONDS, $this->services->clock);
+    }
+
+    private static function challengeCookie(string $value, Context $context, bool $expire = false): string
+    {
+        return 'Set-Cookie: ' . LoginChallenge::COOKIE . '=' . $value . '; Path=' . $context->urls->cookiePath() . '; HttpOnly; SameSite=Strict'
+            . ($context->request->https ? '; Secure' : '') . '; Max-Age=' . ($expire ? 0 : self::PENDING_SECONDS);
     }
 
     /**
@@ -230,8 +243,19 @@ final class AuthController
         unset($context->session['passkeyLogin']);
         $host = $this->passkeyHost($context);
         $now = ($this->services->clock)();
-        if ($context->user() !== null || $host === null || !is_array($pending) || !is_string($pending['challenge'] ?? null) || !is_int($pending['since'] ?? null) || $now - $pending['since'] > self::PENDING_SECONDS) {
-            return Response::json(['error' => 'The request has run out of time. Start again.'], 409);
+        $late = Response::json(['error' => 'The request has run out of time. Start again.'], 409);
+        $challenges = null;
+        $challenge = null;
+        if (is_array($pending)) {
+            if (is_string($pending['challenge'] ?? null) && is_int($pending['since'] ?? null) && $now - $pending['since'] <= self::PENDING_SECONDS) {
+                $challenge = $pending['challenge'];
+            }
+        } else {
+            $challenges = $this->loginChallenge();
+            $challenge = $challenges?->read($request->cookie(LoginChallenge::COOKIE));
+        }
+        if ($context->user() !== null || $host === null || $challenge === null) {
+            return $late;
         }
         try {
             $answer = json_decode($request->body, true, 8, JSON_THROW_ON_ERROR);
@@ -239,6 +263,9 @@ final class AuthController
             $answer = null;
         }
         $refused = Response::json(['error' => 'The passkey was not accepted.'], 403);
+        if ($challenges !== null) {
+            $refused = $refused->withHeader(self::challengeCookie('', $context, true));
+        }
         if (!is_array($answer)) {
             return $refused;
         }
@@ -247,19 +274,26 @@ final class AuthController
         $name = AdminStore::DEFAULT_USER;
         try {
             $name = $store->user() ?? $name;
-            $after = $host->relyingParty()->verifyAssertion(Base64Url::decode($pending['challenge']), $answer, $store->credentials(), $store->userHandle());
+            // the port is not part of what a passkey is bound to, and the one of the request is what the client says
+            if ($this->services->config->passkeyOrigin() === '' && $host->origin !== ($store->origin() ?? $host->usualOrigin())) {
+                throw new PasskeyException('the page was opened at ' . $host->origin . ', not at the address that the passkeys are used at');
+            }
+            $after = $host->relyingParty()->verifyAssertion(Base64Url::decode($challenge), $answer, $store->credentials(), $store->userHandle());
         } catch (PasskeyClonedException $e) {
-            $this->services->audit->record('login.passkey.clone', $name, $request->remoteAddress, ['reason' => $e->getMessage()]);
+            $this->services->audit->recordLimited('login.passkey.clone', 30, 'login.passkey.clone', $name, $request->remoteAddress, ['reason' => $e->getMessage()]);
 
             return $refused;
         } catch (PasskeyException $e) {
             // the reason names the check that failed and holds no data of the answer
-            $this->services->audit->record('login.passkey.failed', $name, $request->remoteAddress, ['reason' => $e->getMessage()]);
+            $this->services->audit->recordLimited('login.passkey.failed', 30, 'login.passkey.failed', $name, $request->remoteAddress, ['reason' => $e->getMessage()]);
 
             return $refused;
         }
         if (!$this->services->admin->exists()) {
             return $refused;
+        }
+        if ($challenges !== null && !$challenges->spend($challenge)) {
+            return $late;
         }
         try {
             $store->recordLogin($after);
@@ -268,16 +302,19 @@ final class AuthController
             $this->services->audit->record('login.passkey.unwritten', $name, $request->remoteAddress, ['reason' => $e->getMessage()]);
         }
 
-        $plain = ($context->session['plain'] ?? false) === true;
+        $plain = $context->session === null ? self::plainHttp($context) : ($context->session['plain'] ?? false) === true;
         $token = $this->newSession($context);
         $data = $this->services->sessions->load($token) ?? [];
         $data['user'] = $name;
         $data['plain'] = $plain;
         $data['mfa'] = 'passkey';
+        $data['epoch'] = $this->services->admin->epoch($name);
         $this->services->sessions->save($token, $data);
         $this->services->audit->record('login', $name, $request->remoteAddress, ['mfa' => 'passkey']);
 
-        return Response::json(['ok' => true, 'redirect' => $context->urls->to('/')])->withHeader(self::cookie($token, $context));
+        $response = Response::json(['ok' => true, 'redirect' => $context->urls->to('/')])->withHeader(self::cookie($token, $context));
+
+        return $challenges === null ? $response : $response->withHeader(self::challengeCookie('', $context, true));
     }
 
     /**

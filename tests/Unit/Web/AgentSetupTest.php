@@ -11,6 +11,7 @@ use ThreadSafe\Profile\EncryptionSettings;
 use ThreadSafe\Profile\ProfileException;
 use ThreadSafe\Profile\SiteProfile;
 use ThreadSafe\Tests\Support\TempDirectory;
+use ThreadSafe\Web\AgentPage;
 use ThreadSafe\Web\AgentPairing;
 use ThreadSafe\Web\AgentSetup;
 use ThreadSafe\Web\BackupTarget;
@@ -137,6 +138,32 @@ final class AgentSetupTest extends TestCase
         self::assertContains('/other/', $this->workspace->profiles()->load('shop')->excludePaths);
         $this->expectException(ProfileException::class);
         $setup->sync($this->source(false));
+    }
+
+    public function testAFormThatIsRefusedChangesNoSetting(): void
+    {
+        $this->workspace->profiles()->save($this->source());
+        $page = new AgentPage($this->workspace);
+        $forms = [
+            ['agent_id' => 'Not A Profile', 'agent_url' => self::URL, 'agent_plain' => '1', 'agent_keep' => '7', 'agent_allow' => '203.0.113.7'],
+            ['agent_id' => 'shop', 'agent_url' => 'shop.example', 'agent_plain' => '1', 'agent_keep' => '7', 'agent_allow' => '203.0.113.7'],
+            ['agent_id' => 'shop', 'agent_url' => self::URL, 'agent_plain' => '1', 'agent_keep' => '99', 'agent_allow' => '203.0.113.7'],
+        ];
+        foreach ($forms as $form) {
+            $result = $page->handle('agent-pair', new Request('POST', [], $form), 'shop.example');
+
+            $config = (new AgentSetup($this->workspace))->config();
+            self::assertNotSame('', $result['error']);
+            self::assertFalse($config->plainAllowed());
+            self::assertFalse($config->isPaired());
+        }
+
+        $result = $page->handle('agent-pair', new Request('POST', [], ['agent_id' => 'shop', 'agent_url' => self::URL, 'agent_plain' => '1', 'agent_keep' => '7', 'agent_allow' => '203.0.113.7']), 'shop.example');
+        $config = (new AgentSetup($this->workspace))->config();
+        self::assertSame('', $result['error']);
+        self::assertTrue($config->isPaired(), 'the settings are written without losing the new secret');
+        self::assertTrue($config->plainAllowed());
+        self::assertSame(7, $config->keepOnHost());
     }
 
     public function testSyncNeedsAPairing(): void

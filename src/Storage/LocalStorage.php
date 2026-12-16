@@ -117,10 +117,18 @@ final class LocalStorage
             throw new StorageException("There is no sidecar file for backup \"{$name->base()}\".");
         }
         try {
-            return Sidecar::fromJson($content);
+            $sidecar = Sidecar::fromJson($content);
         } catch (ManifestException $e) {
             throw new StorageException("The sidecar file of backup \"{$name->base()}\" is unusable: " . $e->getMessage(), 0, $e);
         }
+        // the parts are opened, checked and handed out by these names
+        foreach ($sidecar->parts as $part) {
+            if (preg_match('/\A' . preg_quote($name->base(), '/') . '(?:-p\d{2,})?\.zip(?:\.age)?\z/', $part->file) !== 1) {
+                throw new StorageException("The sidecar file of backup \"{$name->base()}\" is unusable: it names a part that is not one of this backup.");
+            }
+        }
+
+        return $sidecar;
     }
 
     /**

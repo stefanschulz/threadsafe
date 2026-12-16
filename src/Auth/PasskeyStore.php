@@ -68,6 +68,15 @@ final class PasskeyStore
     }
 
     /**
+     * The address (scheme, host name, port) of the page that the passkeys are used at; null for a file of a version that did not write it
+     * down, and without passkeys.
+     */
+    public function origin(): ?string
+    {
+        return $this->read()['origin'];
+    }
+
+    /**
      * The user handle of the passkeys that exist, or 64 new random bytes if there are none (the first registration stores them).
      *
      * @throws PasskeyStoreException
@@ -102,12 +111,18 @@ final class PasskeyStore
      *
      * @throws PasskeyStoreException the file cannot be used, the id is there already, the limit is reached, or the host or the handle differ
      */
-    public function add(string $user, string $rpId, string $userHandle, PasskeyCredential $credential, string $name): void
+    public function add(string $user, string $rpId, string $userHandle, PasskeyCredential $credential, string $name, ?string $origin = null): void
     {
-        $this->locked(function () use ($user, $rpId, $userHandle, $credential, $name): void {
+        $this->locked(function () use ($user, $rpId, $userHandle, $credential, $name, $origin): void {
             $state = $this->read();
             if ($state['passkeys'] !== [] && ($state['rpId'] !== $rpId || $state['userHandle'] === null || !hash_equals($state['userHandle'], $userHandle))) {
                 throw new PasskeyStoreException('The passkeys that exist are bound to another host name (' . ($state['rpId'] ?? '?') . ').');
+            }
+            if ($state['passkeys'] === []) {
+                $state['origin'] = null;
+            }
+            if ($origin !== null && $state['origin'] !== null && $origin !== $state['origin']) {
+                throw new PasskeyStoreException('The passkeys that exist are bound to another address (' . $state['origin'] . ').');
             }
             if (count($state['passkeys']) >= self::MAX_PASSKEYS) {
                 throw new PasskeyStoreException('There are ' . self::MAX_PASSKEYS . ' passkeys already; remove one first.');
@@ -118,7 +133,7 @@ final class PasskeyStore
                 }
             }
             $state['passkeys'][] = new StoredPasskey($credential, $this->cleanName($name, count($state['passkeys']) + 1), $this->now(), null);
-            $this->write($user, $rpId, $userHandle, $state['passkeys']);
+            $this->write($user, $rpId, $userHandle, $state['passkeys'], $state['origin'] ?? $origin);
         });
     }
 
@@ -200,7 +215,7 @@ final class PasskeyStore
                 }
             }
             if ($found) {
-                $this->write($state['user'], (string) $state['rpId'], (string) $state['userHandle'], $state['passkeys']);
+                $this->write($state['user'], (string) $state['rpId'], (string) $state['userHandle'], $state['passkeys'], $state['origin']);
             }
 
             return $found;
@@ -208,7 +223,7 @@ final class PasskeyStore
     }
 
     /**
-     * @param array{user: string, rpId: ?string, userHandle: ?string, passkeys: list<StoredPasskey>} $state
+     * @param array{user: string, rpId: ?string, userHandle: ?string, origin: ?string, passkeys: list<StoredPasskey>} $state
      * @param list<StoredPasskey>                                                                    $kept
      */
     private function saveOrDelete(array $state, array $kept): void
@@ -221,7 +236,7 @@ final class PasskeyStore
 
             return;
         }
-        $this->write($state['user'], (string) $state['rpId'], (string) $state['userHandle'], $kept);
+        $this->write($state['user'], (string) $state['rpId'], (string) $state['userHandle'], $kept, $state['origin']);
     }
 
     private function cleanName(string $name, int $number): string
@@ -240,13 +255,13 @@ final class PasskeyStore
     }
 
     /**
-     * @return array{user: string, rpId: ?string, userHandle: ?string, passkeys: list<StoredPasskey>}
+     * @return array{user: string, rpId: ?string, userHandle: ?string, origin: ?string, passkeys: list<StoredPasskey>}
      *
      * @throws PasskeyStoreException
      */
     private function read(): array
     {
-        $empty = ['user' => '', 'rpId' => null, 'userHandle' => null, 'passkeys' => []];
+        $empty = ['user' => '', 'rpId' => null, 'userHandle' => null, 'origin' => null, 'passkeys' => []];
         if (!is_file($this->file)) {
             return $empty;
         }
@@ -274,7 +289,9 @@ final class PasskeyStore
             throw new PasskeyStoreException('The file of the passkeys holds an entry that cannot be used: ' . $e->getMessage(), 0, $e);
         }
 
-        return ['user' => $data['user'], 'rpId' => $data['rpId'], 'userHandle' => $handle, 'passkeys' => $passkeys];
+        $origin = is_string($data['origin'] ?? null) && $data['origin'] !== '' ? $data['origin'] : null;
+
+        return ['user' => $data['user'], 'rpId' => $data['rpId'], 'userHandle' => $handle, 'origin' => $origin, 'passkeys' => $passkeys];
     }
 
     /**
@@ -318,8 +335,9 @@ final class PasskeyStore
      * @param list<StoredPasskey> $passkeys
      *
      * @throws PasskeyStoreException
+     * @param string|null                  $origin
      */
-    private function write(string $user, string $rpId, string $userHandle, array $passkeys): void
+    private function write(string $user, string $rpId, string $userHandle, array $passkeys, ?string $origin): void
     {
         $list = [];
         foreach ($passkeys as $p) {
@@ -336,7 +354,7 @@ final class PasskeyStore
                 'lastUsed' => $p->lastUsed,
             ];
         }
-        $json = json_encode(['user' => $user, 'rpId' => $rpId, 'userHandle' => Base64Url::encode($userHandle), 'passkeys' => $list], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $json = json_encode(['user' => $user, 'rpId' => $rpId, 'userHandle' => Base64Url::encode($userHandle)] + ($origin !== null ? ['origin' => $origin] : []) + ['passkeys' => $list], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $temporary = $this->file . '.' . bin2hex(random_bytes(3)) . '.tmp';
         if ($json === false || @file_put_contents($temporary, $json . "\n", LOCK_EX) === false) {
             throw new PasskeyStoreException('Cannot write the file of the passkeys "' . $this->file . '".');

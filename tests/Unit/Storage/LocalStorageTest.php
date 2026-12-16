@@ -45,6 +45,30 @@ final class LocalStorageTest extends TestCase
         return new Sidecar(ManifestTest::sample($name->base()), [new PartRecord($name->partFile(1, false), $size, str_repeat('a', 64), 1)], BackupStatus::Ok);
     }
 
+    public function testASidecarNamesOnlyPartsOfItsOwnBackup(): void
+    {
+        $storage = $this->storage();
+        $name = $this->backupName();
+        $other = $this->backupName(random: 'ffff0000');
+        $with = function (string $file) use ($storage, $name): void {
+            $storage->writeSidecar($name, new Sidecar(ManifestTest::sample($name->base()), [new PartRecord($file, 10, str_repeat('a', 64), 1)], BackupStatus::Ok));
+        };
+
+        foreach ([$name->partFile(1, false), $name->partFile(2, true), $name->partFile(1, false, true), $name->partFile(12, true, true)] as $own) {
+            $with($own);
+            self::assertSame($own, $storage->readSidecar($name)->parts[0]->file);
+        }
+        foreach ([$other->partFile(1, false), $name->sidecarFile(), 'notes.txt', '../' . $name->partFile(1, false), $name->base() . '/x.zip', $name->partFile(1, false) . "\n"] as $foreign) {
+            $with($foreign);
+            try {
+                $storage->readSidecar($name);
+                self::fail('accepted: ' . $foreign);
+            } catch (StorageException $e) {
+                self::assertStringContainsString('not one of this backup', $e->getMessage());
+            }
+        }
+    }
+
     public function testPrepareCreatesTheDirectoryAndProtectionFiles(): void
     {
         $storage = $this->storage();

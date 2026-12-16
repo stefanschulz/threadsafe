@@ -10,6 +10,7 @@ use ThreadSafe\Admin\Kernel;
 use ThreadSafe\Api\ApiClient;
 use ThreadSafe\Api\ApiClientStore;
 use ThreadSafe\Api\ApiEndpoint;
+use ThreadSafe\Api\ApiJobStore;
 use ThreadSafe\Api\ApiQueue;
 use ThreadSafe\App\TriggerService;
 use ThreadSafe\Engine\Budget;
@@ -141,6 +142,54 @@ final class ApiRequestTest extends TestCase
 
         $this->now += ApiQueue::PAUSE;
         self::assertSame('queued', $this->ask('r4', maxAge: 60)['state'], 'older than asked for: a new one is made, and the hour is over');
+    }
+
+    public function testAnswersWithAYoungBackupTakeALimitedPlaceInTheListOfJobs(): void
+    {
+        $made = $this->follow($this->ask());
+        for ($i = 0; $i < ApiQueue::KEEP_UNMADE + 15; ++$i) {
+            $last = $this->ask('young' . $i, maxAge: 3600);
+            self::assertSame('done', $last['state']);
+        }
+
+        $jobs = (new ApiJobStore($this->fixture->data . '/api-jobs.json'))->all();
+        self::assertCount(ApiQueue::KEEP_UNMADE + 1, $jobs);
+        self::assertArrayHasKey($made['job'], $jobs, 'the job that made the backup stays');
+        self::assertArrayHasKey($last['job'], $jobs, 'and so does the newest answer');
+    }
+
+    public function testOnlyACallThatChangesAHoldIsWrittenToTheAuditLog(): void
+    {
+        $backup = $this->follow($this->ask())['backup']['name'];
+        $log = fn (string $event): int => substr_count((string) @file_get_contents($this->fixture->data . '/audit.log'), '"event":"' . $event . '"');
+        $call = function (string $which, string $name): void {
+            self::assertSame(200, $this->call('/api/' . $which, ['profile' => 'blog', 'backup' => $name])[0]);
+        };
+
+        for ($i = 0; $i < 5; ++$i) {
+            $call('release', 'blog_none-' . $i);
+            $call('release', $backup);
+        }
+        self::assertSame(0, $log('api.released'), 'nothing was held');
+
+        $call('hold', $backup);
+        $call('hold', $backup);
+        self::assertSame(1, $log('api.held'));
+
+        $call('release', $backup);
+        $call('release', $backup);
+        self::assertSame(1, $log('api.released'));
+    }
+
+    public function testARepeatedRequestTakesALimitedPlaceInTheAuditLog(): void
+    {
+        for ($i = 0; $i < 45; ++$i) {
+            self::assertSame('queued', $this->ask('same')['state']);
+        }
+
+        $log = (string) file_get_contents($this->fixture->data . '/audit.log');
+        self::assertSame(30, substr_count($log, '"event":"api.requested"'));
+        self::assertSame(1, substr_count($log, '"event":"audit.limited"'));
     }
 
     public function testAFailedBackupDoesNotUseUpTheHour(): void

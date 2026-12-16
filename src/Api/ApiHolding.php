@@ -19,9 +19,17 @@ final class ApiHolding
 
     private readonly ApiHolds $holds;
 
+    private bool $changed = false;
+
     public function __construct(private readonly string $data, private readonly ProfileStore $profiles)
     {
         $this->holds = new ApiHolds($data . '/api-holds.json');
+    }
+
+    /** Whether the last {@see hold()} or {@see release()} changed anything; a call that is repeated, or that finds nothing to do, does not. */
+    public function changed(): bool
+    {
+        return $this->changed;
     }
 
     /**
@@ -32,6 +40,7 @@ final class ApiHolding
      */
     public function hold(ApiClient $client, string $profile, string $backup): bool
     {
+        $this->changed = false;
         [$storage, $entries] = $this->storage($client, $profile);
         $entry = $entries[$backup] ?? null;
         if ($entry === null || $entry->sidecar === null) {
@@ -67,6 +76,7 @@ final class ApiHolding
                 $storage->writeSidecar($entry->name, $entry->sidecar->withPinned(true));
             }
             $holds[$key] = $hold;
+            $this->changed = true;
 
             return true;
         });
@@ -82,16 +92,18 @@ final class ApiHolding
      */
     public function release(ApiClient $client, string $profile, string $backup): bool
     {
+        $this->changed = false;
         [$storage, $entries] = $this->storage($client, $profile);
         $entry = $entries[$backup] ?? null;
 
-        return $this->holds->change(static function (array &$holds) use ($client, $profile, $backup, $storage, $entry): bool {
+        return $this->holds->change(function (array &$holds) use ($client, $profile, $backup, $storage, $entry): bool {
             $key = $profile . '/' . $backup;
             $hold = $holds[$key] ?? null;
             if ($hold === null || !in_array($client->name, $hold['clients'], true)) {
                 return $entry?->sidecar?->pinned === true;
             }
             $hold['clients'] = array_values(array_diff($hold['clients'], [$client->name]));
+            $this->changed = true;
             if ($hold['clients'] !== []) {
                 $holds[$key] = $hold;
 

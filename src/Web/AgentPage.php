@@ -69,12 +69,14 @@ JS;
                 case 'agent-pair':
                     $url = trim((string) $request->post('agent_url'));
                     $url = $url !== '' ? $url : (AgentSetup::addressOf($request, $host) ?? '');
-                    $this->applySettings($config, $request);
+                    // checked first, written last: a form that is refused changes nothing
+                    $settings = $this->settings($config, $request);
                     $result['pairing'] = $this->setup->pair($this->site(), trim((string) $request->post('agent_id')), $url);
+                    $this->setup->config()->setSettings(...$settings);
                     $result['notice'] = 'Paired. The agent is switched off until you switch it on, below; give the string to the central ThreadSafe first.';
                     break;
                 case 'agent-save':
-                    $this->applySettings($config, $request);
+                    $config->setSettings(...$this->settings($config, $request));
                     $result['notice'] = 'Saved.';
                     break;
                 case 'agent-on':
@@ -105,17 +107,23 @@ JS;
     }
 
     /**
+     * The settings that the form asks for, checked and not written.
+     *
+     * @return array{list<string>, int, bool} the arguments of {@see AgentConfig::setSettings()}
+     *
      * @throws InvalidArgumentException a value is not valid
      */
-    private function applySettings(AgentConfig $config, Request $request): void
+    private function settings(AgentConfig $config, Request $request): array
     {
         $keep = trim((string) $request->post('agent_keep'));
         if ($keep !== '' && preg_match('/^\d{1,2}$/D', $keep) !== 1) {
             throw new InvalidArgumentException('The number of backups that the host keeps is a whole number from 0 to 20.');
         }
-        $config->setAllow(preg_split('/\r\n|\r|\n/', (string) $request->post('agent_allow')) ?: []);
-        $config->setKeepOnHost($keep === '' ? $config->keepOnHost() : (int) $keep);
-        $config->setPlainAllowed($request->post('agent_plain') === '1');
+        $allow = AgentConfig::checkedAllow(preg_split('/\r\n|\r|\n/', (string) $request->post('agent_allow')) ?: []);
+        $count = $keep === '' ? $config->keepOnHost() : (int) $keep;
+        AgentConfig::checkKeepOnHost($count);
+
+        return [$allow, $count, $request->post('agent_plain') === '1'];
     }
 
     /**

@@ -115,6 +115,10 @@ final class Kernel
 
         $token = $request->cookie(AuthController::COOKIE);
         $session = $services->sessions->load($token);
+        if ($session !== null && is_string($token) && !$this->ofThisPassword($services, $session)) {
+            $services->sessions->destroy($token);
+            $session = null;
+        }
         $context = new Context($request, $urls, $session, $session === null ? null : $token);
 
         return $this->run($this->router($services, $auth), $method, $route, $context, $services);
@@ -350,10 +354,26 @@ final class Kernel
 
             $session = $services->sessions->load($request->cookie(AuthController::COOKIE));
 
-            return is_array($session) && is_string($session['user'] ?? null);
+            return is_array($session) && is_string($session['user'] ?? null) && $this->ofThisPassword($services, $session);
         } catch (Throwable) {
             return false;
         }
+    }
+
+    /**
+     * Whether a session (a login, or the wait for a second factor) was made under the password that is set now.
+     *
+     * @param array<string, mixed> $session
+     */
+    private function ofThisPassword(Services $services, array $session): bool
+    {
+        $user = $session['user'] ?? $session['pending']['user'] ?? null;
+        if (!is_string($user)) {
+            return true;
+        }
+        $epoch = $services->admin->epoch($user);
+
+        return $epoch === '' || (is_string($session['epoch'] ?? null) && hash_equals($epoch, $session['epoch']));
     }
 
     private function secure(Response $response): Response

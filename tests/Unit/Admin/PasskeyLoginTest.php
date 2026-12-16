@@ -130,8 +130,8 @@ final class PasskeyLoginTest extends TestCase
     {
         $device = $this->registered($algorithm);
         $options = $this->options($this->browser);
-        $challengeSession = $this->browser->cookie;
-        self::assertNotSame('', $challengeSession, 'the challenge waits in a session');
+        self::assertSame('', $this->browser->cookie, 'the challenge needs no session');
+        self::assertArrayHasKey('threadsafe_passkey', $this->browser->cookies, 'it waits in a cookie of the browser');
         self::assertSame(32, strlen(Base64Url::decode($options['challenge'])));
         self::assertSame(self::HOST, $options['rpId']);
         self::assertSame('required', $options['userVerification']);
@@ -141,7 +141,8 @@ final class PasskeyLoginTest extends TestCase
 
         self::assertSame(200, $answer->status, $answer->body);
         self::assertSame(['ok' => true, 'redirect' => '/'], json_decode($answer->body, true));
-        self::assertNotSame($challengeSession, $this->browser->cookie, 'a new session is made at the login');
+        self::assertNotSame('', $this->browser->cookie, 'the session is made at the login');
+        self::assertArrayNotHasKey('threadsafe_passkey', $this->browser->cookies, 'the challenge is over');
         self::assertSame(200, $this->browser->get('/')->status, 'logged in');
         self::assertStringContainsString('"mfa":"passkey"', $this->audit());
         $stored = $this->store()->all()[0];
@@ -160,12 +161,84 @@ final class PasskeyLoginTest extends TestCase
     public function testTheChallengeIsUsedOnceAndAnAnswerCannotBeReplayed(): void
     {
         $device = $this->registered();
-        $answer = json_encode($device->login($this->options($this->browser)), JSON_THROW_ON_ERROR);
+        // a device that does not count its logins: the counter cannot be what refuses the second use
+        $answer = json_encode($device->login($this->options($this->browser), ['counter' => 0]), JSON_THROW_ON_ERROR);
+        $challenge = $this->browser->cookies['threadsafe_passkey'];
         $send = fn () => $this->browser->send('POST', '/login/passkey', [], ['content-type' => 'application/json'], '127.0.0.1', $answer);
 
         self::assertSame(200, $send()->status);
         $this->browser->cookie = '';
-        self::assertSame(409, $send()->status, 'without a challenge of its own session the answer is nothing');
+        self::assertSame(409, $send()->status, 'without a challenge the answer is nothing');
+
+        $this->browser->cookies['threadsafe_passkey'] = $challenge;
+        self::assertSame(409, $send()->status, 'and a challenge logs in once');
+        self::assertSame('', $this->browser->cookie);
+    }
+
+    public function testAskingForAChallengeStoresNothing(): void
+    {
+        $this->registered();
+
+        for ($i = 0; $i < 8; ++$i) {
+            $this->options($this->visitor());
+        }
+
+        self::assertSame([], glob($this->dataDirectory() . '/sessions/*.json') ?: []);
+        self::assertFileDoesNotExist($this->dataDirectory() . '/passkey-challenges.json');
+    }
+
+    public function testAChallengeThatThisInstallationDidNotMakeIsNone(): void
+    {
+        $device = $this->registered();
+        $options = $this->options($this->browser);
+        $answer = json_encode($device->login($options), JSON_THROW_ON_ERROR);
+        [$time, $challenge] = explode('.', $this->browser->cookies['threadsafe_passkey']);
+        $this->browser->cookies['threadsafe_passkey'] = $time . '.' . $challenge . '.' . str_repeat('0', 64);
+
+        self::assertSame(409, $this->browser->send('POST', '/login/passkey', [], ['content-type' => 'application/json'], '127.0.0.1', $answer)->status);
+        self::assertSame(303, $this->browser->get('/')->status);
+    }
+
+    public function testWithoutAnAddressWrittenDownThePasskeysAreUsedAtTheUsualPort(): void
+    {
+        $device = $this->registered();
+        $other = $this->visitor();
+        $other->host = self::HOST . ':8443';
+
+        self::assertSame(403, $this->login($other, $device, ['origin' => 'https://' . self::HOST . ':8443'])->status);
+        self::assertSame(303, $other->get('/')->status);
+        self::assertSame(200, $this->login($this->visitor(), $device)->status);
+    }
+
+    public function testThePasskeysAreUsedAtTheAddressThatIsWrittenDownWithThem(): void
+    {
+        $origin = 'https://' . self::HOST . ':8443';
+        $device = new SoftwareAuthenticator(CoseKey::ES256, $origin, self::HOST);
+        $rp = new Passkeys(self::HOST, $origin);
+        $store = $this->store();
+        $handle = $store->userHandle();
+        $challenge = Passkeys::newChallenge();
+        $store->add('admin', self::HOST, $handle, $rp->verifyRegistration($challenge, $device->register($rp->registrationOptions($challenge, $handle, 'admin', [])), []), 'Phone', $origin);
+
+        self::assertSame(403, $this->login($this->visitor(), $device, ['origin' => 'https://' . self::HOST])->status);
+        $right = $this->visitor();
+        $right->host = self::HOST . ':8443';
+        self::assertSame(200, $this->login($right, $device)->status);
+        self::assertSame($origin, $this->store()->origin(), 'a login keeps it');
+    }
+
+    public function testFailedAnswersTakeALimitedPlaceInTheAuditLog(): void
+    {
+        $device = $this->registered();
+        for ($i = 0; $i < 45; ++$i) {
+            self::assertSame(403, $this->login($this->visitor(), $device, ['corruptSignature' => true])->status);
+        }
+
+        self::assertSame(30, substr_count($this->audit(), '"event":"login.passkey.failed"'));
+        self::assertSame(1, substr_count($this->audit(), '"event":"audit.limited"'));
+
+        self::assertSame(200, $this->login($this->visitor(), $device)->status, 'the owner is let in');
+        self::assertStringContainsString('"event":"login"', $this->audit(), 'and the login is written');
     }
 
     public function testTheChallengeRunsOutAfterFiveMinutes(): void
@@ -285,7 +358,7 @@ final class PasskeyLoginTest extends TestCase
     {
         $this->registered();
         $this->options($this->browser);
-        self::assertNotSame('', $this->browser->cookie);
+        self::assertArrayHasKey('threadsafe_passkey', $this->browser->cookies);
 
         $services = new Services($this->dataDirectory());
         $kernel = new Kernel($this->dataDirectory());

@@ -109,6 +109,12 @@ final class RetentionService
         $plan = $this->preview($profile);
         $now = ($this->clock)();
         if (!$plan->blocked && $state->confirmed !== self::hash($profile) && count($plan->delete) > self::FREE_DELETIONS) {
+            // the limit of the backups made on request is none of the rules that wait
+            if ($this->carryOut($profile, 'retention', '', true)->delete !== []) {
+                $plan = $this->preview($profile);
+            }
+        }
+        if (!$plan->blocked && $state->confirmed !== self::hash($profile) && count($plan->delete) > self::FREE_DELETIONS) {
             if ($state->waiting !== count($plan->delete)) {
                 $this->audit->record('retention.waiting', 'retention', '', ['profile' => $profile->id, 'backups' => count($plan->delete)]);
             }
@@ -157,11 +163,11 @@ final class RetentionService
 
     // ------------------------------------------------------------------------------------------------ inside
 
-    private function carryOut(SiteProfile $profile, string $user, string $address): RetentionPlan
+    private function carryOut(SiteProfile $profile, string $user, string $address, bool $onlyRequested = false): RetentionPlan
     {
         return $this->retention($profile)->apply($profile, function (RetentionAction $action) use ($profile, $user, $address): void {
             $this->audit->record('retention.deleted', $user, $address, ['profile' => $profile->id, 'backup' => $action->base(), 'rule' => $action->rule, 'reason' => $action->reason, 'bytes' => $action->bytes]);
-        });
+        }, $onlyRequested);
     }
 
     private function retention(SiteProfile $profile): Retention

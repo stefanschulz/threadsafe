@@ -74,6 +74,15 @@ final readonly class PasskeyHost
         return new self($name, $scheme . '://' . $name . ($port !== '' ? ':' . $port : ''));
     }
 
+    /**
+     * The address that passkeys are used at when none was written down with them: the host name with the usual port. On the machine itself
+     * it is the address of the request.
+     */
+    public function usualOrigin(): string
+    {
+        return $this->rpId === 'localhost' || str_ends_with($this->rpId, '.localhost') ? $this->origin : 'https://' . $this->rpId;
+    }
+
     public function relyingParty(): Passkeys
     {
         return new Passkeys($this->rpId, $this->origin);

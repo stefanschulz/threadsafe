@@ -52,11 +52,16 @@ final class Retention
         $this->clock = $clock ?? time(...);
     }
 
-    public function plan(SiteProfile $profile): RetentionPlan
+    public function plan(SiteProfile $profile, bool $onlyRequested = false): RetentionPlan
     {
-        // without rules only the backups made on request are limited (docs/PHASE19.md 3.4)
+        // without rules only the backups made on request are limited (docs/PHASE19.md 3.4); so too while the rules wait for the go-ahead,
+        // and then by no less than the number that holds without rules
         $rules = $profile->retention;
         $keepRequested = $rules->keepRequested ?? self::KEEP_REQUESTED;
+        if ($onlyRequested) {
+            $keepRequested = max($keepRequested, self::KEEP_REQUESTED);
+            $rules = null;
+        }
         $none = new RetentionPlan(notes: ['The profile has no retention rules.']);
         $directory = $this->storage->directory();
         if (!is_dir($directory)) {
@@ -121,9 +126,9 @@ final class Retention
      *
      * @return RetentionPlan what was done: the deletions that were carried out, the notes of the plan, and any that were skipped
      */
-    public function apply(SiteProfile $profile, ?Closure $onDelete = null): RetentionPlan
+    public function apply(SiteProfile $profile, ?Closure $onDelete = null, bool $onlyRequested = false): RetentionPlan
     {
-        $plan = $this->plan($profile);
+        $plan = $this->plan($profile, $onlyRequested);
         if ($plan->blocked || $plan->isEmpty()) {
             return $plan;
         }

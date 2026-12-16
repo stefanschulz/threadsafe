@@ -104,6 +104,26 @@ final class RetentionServiceTest extends TestCase
         self::assertGreaterThan(1, count($auto->delete));
     }
 
+    public function testTheLimitOfRequestedBackupsHoldsWhileTheRulesWait(): void
+    {
+        foreach ([10, 11, 12, 13] as $days) {
+            $this->fake->make(self::days($days));
+        }
+        foreach ([1, 2, 3, 4, 5, 6] as $days) {
+            $file = $this->fixture->storageDirectory . '/' . $this->fake->make(self::days($days))->sidecarFile();
+            $data = json_decode((string) file_get_contents($file), true);
+            file_put_contents($file, json_encode(['source' => 'request'] + $data));
+        }
+        $this->rules(['keep' => 1, 'keepRequested' => 1]);
+
+        self::assertNull($this->service()->automatic($this->profile()), 'the rules wait');
+
+        self::assertCount(7, glob($this->fixture->storageDirectory . '/blog_*.json') ?: [], 'three requested ones stay, and all the others');
+        self::assertSame(3, substr_count($this->audit(), '"rule":"' . \ThreadSafe\Retention\RetentionAction::REQUESTED . '"'));
+        self::assertSame(3, substr_count($this->audit(), '"event":"retention.deleted"'));
+        self::assertNotNull($this->service()->state('blog')->waiting);
+    }
+
     public function testChangingTheRulesAsksAgain(): void
     {
         foreach ([1, 2, 3, 4] as $days) {

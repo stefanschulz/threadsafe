@@ -366,6 +366,30 @@ final class AgentTest extends TestCase
         self::assertSame([], $this->json($this->call('GET', ['api' => 'list']))['backups']);
     }
 
+    public function testAConfirmationOfABackupThatIsNotWholeHereRemovesNothing(): void
+    {
+        $config = $this->pairedAndOn();
+        $first = $this->backedUp();
+        ++$this->now;
+        $second = $this->backedUp();
+        ++$this->now;
+        $third = $this->backedUp();
+        $config->setKeepOnHost(0);
+
+        $list = $this->json($this->call('GET', ['api' => 'list']))['backups'];
+        $entry = array_values(array_filter($list, static fn (array $b): bool => $b['backup'] === $second))[0];
+        $parts = [];
+        foreach ($entry['parts'] as $part) {
+            $parts[$part['file']] = $part['sha256'];
+            self::assertTrue(unlink($this->workspace->existingStorage() . '/' . $part['file']));
+        }
+
+        $answer = $this->json($this->call('POST', ['api' => 'done'], (string) json_encode(['backup' => $second, 'parts' => $parts])));
+
+        self::assertSame([], $answer['deleted']);
+        self::assertEqualsCanonicalizing([$first, $third], $answer['kept']);
+    }
+
     public function testARunThatIsGoingOnIsTakenUpNotDoubledAndCanBeGivenUp(): void
     {
         $this->pairedAndOn();

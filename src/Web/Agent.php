@@ -316,11 +316,15 @@ final class Agent
     private function keepNewest(string $profileId, string $confirmed, int $keep, string $directory): array
     {
         $complete = array_values(array_filter($this->catalog()->backups($profileId), static fn (BackupEntry $e): bool => $e->condition === BackupEntry::COMPLETE));
-        $position = 0;
+        $position = null;
         foreach ($complete as $index => $entry) {
             if ($entry->name->base() === $confirmed) {
                 $position = $index;
             }
+        }
+        if ($position === null) {
+            // the confirmed backup is not whole here: which of the others are older than it cannot be told, so none is removed
+            return ['kept' => array_map(static fn (BackupEntry $e): string => $e->name->base(), $complete), 'deleted' => []];
         }
         $kept = [];
         $deleted = [];

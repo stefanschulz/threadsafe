@@ -133,6 +133,13 @@ final class AdminBrowser
             if (preg_match('/^threadsafe_session=([^;]*)/', $line, $m) === 1) {
                 $this->cookie = $m[1];
             }
+            if (preg_match('/^threadsafe_passkey=([^;]*)/', $line, $m) === 1) {
+                if ($m[1] === '') {
+                    unset($this->cookies['threadsafe_passkey']);
+                } else {
+                    $this->cookies['threadsafe_passkey'] = $m[1];
+                }
+            }
         }
         if (preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $response->body, $m) === 1) {
             $this->csrf = $m[1];
