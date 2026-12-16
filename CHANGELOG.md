@@ -6,6 +6,16 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-16
+
+**Security fixes. Please update**: the ThreadSafe installation, and the connector on every Joomla site and every PrestaShop shop that has one (upload the new ZIP over the installed one; the pairing, the settings and the archives stay). The WordPress plugin has no change of its own. Proven by the unit tests and by the Docker stack on MariaDB 10.11 (phases 1 to 4h, with the web interface, the agent, the API, the three connectors and the passkeys); not run: phases 5 to 9, the Docker stack on MySQL 8.4 and MariaDB 11.8.
+
+### Security
+
+- Hardening of the backups of sites with an agent.
+- Hardening of the login when a second factor is required (`web.requireTwoFactor`); see [docs/WEB.md](docs/WEB.md) "Passkeys".
+- Hardening of the access to the pages of the Joomla component and of the PrestaShop module; see [docs/CONNECTOR.md](docs/CONNECTOR.md) section 2.
+
 ## [1.6.0] - 2026-12-15
 
 **The dashboard is the list of sites** (a change of the web interface only): the page *Profiles* is gone and the content is wider. Nothing changes for the backups, the schedules, the API or the agents. Proven by the unit tests, by the web phases of the Docker stack on MariaDB 10.11 (4b, 4h, 4k) and by a look in the browser, in both colour schemes; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8, the contrast audit of the new card.
