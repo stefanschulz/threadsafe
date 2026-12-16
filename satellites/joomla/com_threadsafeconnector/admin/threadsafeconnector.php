@@ -9,8 +9,9 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Factory;
 
 $app = Factory::getApplication();
-if (!$app->getIdentity()->authorise('core.manage', 'com_threadsafeconnector')) {
-    throw new RuntimeException('You may not manage this component.', 403);
+// The page is for a Super User (core.admin of the site itself, so no asset is named).
+if (!$app->getIdentity()->authorise('core.admin')) {
+    throw new RuntimeException('Only a Super User may open the ThreadSafe Connector.', 403);
 }
 
 require_once __DIR__ . '/includes/connector.php';

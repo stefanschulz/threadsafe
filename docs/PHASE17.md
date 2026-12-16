@@ -28,7 +28,7 @@ A Joomla 5 or 6 site on a host that cannot run ThreadSafe (no second website, no
 
 The extension does what the plugin and the module do and nothing more (PHASE13.md 3.5): place the tool, show the state and the pairing string once, switch the agent on and off, set the public keys, the patterns and the part size. It carries no logic of the backup and loads nothing of Joomla for a tick. PHASE13.md 3.5 thought of a system plugin; the spikes (section 8) showed that a plugin has nothing to do here (it hears no event, and enabling or disabling it in the plugin manager does not reach the door), and that the pairing needs a page with buttons (*Save*, *Pair*, *Switch on*), which a plugin's parameter form cannot hold. So the extension is **one administrator component** `com_threadsafeconnector` (decision 7.2 (8), settled by the owner on 2026-12-05):
 
-- **the page:** one view with the form (state, pairing, keys, patterns, part size, the switch), protected by Joomla's own token and by the permission `core.manage` (spike 4: one entry file is enough in Joomla 5.4 and 6.2);
+- **the page:** one view with the form (state, pairing, keys, patterns, part size, the switch), protected by Joomla's own token and open to Super Users only, `core.admin` (since 1.6.1; spike 4: one entry file is enough in Joomla 5.4 and 6.2);
 - **the entry file of the agent** `agent.php` and the **tool**, placed by the install script, which also refuses PHP below 8.4 (spike 5) and makes the workspace; the uninstall script removes the workspace and, only if a box is ticked, the archives.
 
 ### 3.2 The door
@@ -49,7 +49,7 @@ The same as PHASE15.md 3.4, in the form Joomla 5 and 6 give it: the state of the
 
 ### 3.6 Security
 
-Unchanged from PHASE13.md 3.6 and 9.11: signed requests, a nonce that counts once, an allow list, https, the secret key never on the host, a stranger must not be able to keep the door shut. New for Joomla: the form is protected by the token of Joomla and by `core.manage` (the access level of a super user is the least that may pair a site), the pairing string is shown once and not kept in a parameter of the plugin (a parameter is stored in the database and exported by the backup of the site).
+Unchanged from PHASE13.md 3.6 and 9.11: signed requests, a nonce that counts once, an allow list, https, the secret key never on the host, a stranger must not be able to keep the door shut. New for Joomla: the form is protected by the token of Joomla and by `core.admin` (a Super User is the least that may pair a site; since 1.6.1), the pairing string is shown once and not kept in a parameter of the plugin (a parameter is stored in the database and exported by the backup of the site).
 
 ### 3.7 PHP and Joomla versions
 

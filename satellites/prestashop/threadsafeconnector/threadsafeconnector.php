@@ -150,6 +150,11 @@ class Threadsafeconnector extends Module
     /** The page of the module in the back office (work package 3 makes it a form; this is the state). */
     public function getContent()
     {
+        // The page is for the SuperAdmin of the shop.
+        $employee = $this->context->employee;
+        if (!is_object($employee) || !$employee->isSuperAdmin()) {
+            return '<div class="alert alert-danger">Only an employee with the profile SuperAdmin may open the ThreadSafe Connector.</div>';
+        }
         if (($problem = $this->problem()) !== null) {
             return '<div class="alert alert-danger">' . htmlspecialchars($problem, ENT_QUOTES, 'UTF-8') . '</div>';
         }
