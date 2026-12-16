@@ -121,6 +121,78 @@ final class PasskeyRequirementTest extends TestCase
         self::assertSame('/security', $this->browser->get('/')->header('Location'));
     }
 
+    public function testTheRequirementWithARegisteredPasskeyAndThePasskeyRoutes(): void
+    {
+        $this->stored($this->device);
+        $owner = $this->visitorWithAPasskeyLogin();
+        $this->config('web.requireTwoFactor', true);
+        $this->browser->login();
+        $this->browser->get('/security');
+
+        $answer = $this->browser->post('/security/passkey/options', ['passkey_password' => AdminBrowser::PASSWORD]);
+
+        self::assertNotSame(200, $answer->status);
+        self::assertStringNotContainsString('challenge', $answer->body);
+        self::assertNotSame(200, $this->browser->postJson('/security/passkey/register', ['id' => 'x'])->status);
+        self::assertCount(1, (new PasskeyStore($this->data . '/passkeys.json'))->credentials());
+        self::assertSame(303, $this->browser->get('/')->status);
+        self::assertSame(200, $owner->get('/')->status, 'the session that has its second factor goes on');
+    }
+
+    public function testTheRequirementWithARegisteredPasskeyAndTheAppRoutes(): void
+    {
+        $this->stored($this->device);
+        $this->config('web.requireTwoFactor', true);
+        $this->browser->login();
+        $this->browser->get('/security');
+
+        $this->browser->post('/security/start', ['password' => AdminBrowser::PASSWORD]);
+
+        $page = $this->browser->get('/security');
+        self::assertStringNotContainsString('totp-key', $page->body);
+        self::assertStringNotContainsString('otpauth', $page->body);
+        self::assertSame(303, $this->browser->post('/security/confirm', ['code' => '000000'])->status);
+        self::assertFileDoesNotExist($this->data . '/two-factor.json');
+    }
+
+    public function testThePageThatAsksForThePasskey(): void
+    {
+        $this->stored($this->device);
+        $this->config('web.requireTwoFactor', true);
+        $this->browser->login();
+
+        $page = $this->browser->get('/security');
+
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('log in with the passkey', $page->body);
+        self::assertStringContainsString('admin passkey remove-all', $page->body);
+        self::assertStringNotContainsString('Phone', $page->body);
+        self::assertStringNotContainsString('/security/passkey/', $page->body);
+        self::assertStringNotContainsString('/security/start', $page->body);
+        self::assertSame('/login', $this->browser->post('/logout')->header('Location'));
+    }
+
+    public function testTheRequirementWithAFileOfThePasskeysThatCannotBeRead(): void
+    {
+        file_put_contents($this->data . '/passkeys.json', '{ damaged');
+        $this->config('web.requireTwoFactor', true);
+        $this->browser->login();
+        $this->browser->get('/security');
+
+        $this->browser->post('/security/start', ['password' => AdminBrowser::PASSWORD]);
+
+        self::assertStringNotContainsString('otpauth', $this->browser->get('/security')->body);
+    }
+
+    public function testWithoutTheRequirementAFurtherPasskeyIsAddedAsBefore(): void
+    {
+        $this->stored($this->device);
+        $this->browser->login();
+
+        self::assertSame(200, $this->registerThroughThePage($this->browser, $this->device()));
+        self::assertCount(2, (new PasskeyStore($this->data . '/passkeys.json'))->credentials());
+    }
+
     public function testALoginWithAPasskeyMeetsTheRequirement(): void
     {
         $this->stored($this->device);

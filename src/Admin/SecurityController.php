@@ -366,6 +366,9 @@ final class SecurityController
     {
         $user = $context->user() ?? '';
         $heading = ($error !== '' ? '<p class="flash error" role="alert">' . Html::e($error) . '</p>' : '');
+        if (SecondFactorRule::of($this->services, $context) === SecondFactorRule::USE_THE_PASSKEY) {
+            return View::page($context, 'Security', $heading . $this->passkeyNeededBody($context), '/security', $status);
+        }
         try {
             $on = $this->services->twoFactor->isOn($user);
             $enrolled = $on ? $this->services->twoFactor->enrolled($user) : null;
@@ -383,6 +386,16 @@ final class SecurityController
         }
 
         return View::page($context, 'Security', $body, '/security', $status);
+    }
+
+    private function passkeyNeededBody(Context $context): string
+    {
+        return '<p>This installation requires a second factor for the login, and a passkey is registered for it. You are logged in with the password only, which opens nothing here.</p>'
+            . View::form($context, '/logout', '<button type="submit">Log out, to log in with the passkey</button>')
+            . '<h2>If the passkey is lost or does not work here</h2><ol>'
+            . '<li>With a shell on the server: <code>php bin/threadsafe admin passkey remove-all</code>.</li>'
+            . '<li>With FTP or the file manager: delete the file <code>passkeys.json</code> in the data directory.</li></ol>'
+            . '<p>After that the password leads to this page again, to set up a new second factor.</p>';
     }
 
     private function offBody(Context $context): string

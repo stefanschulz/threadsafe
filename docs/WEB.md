@@ -199,11 +199,11 @@ A **passkey** logs in with your fingerprint, your face or the screen lock of a d
 
 **Bound to a host name.** A passkey works only at the host name that the first one was made at, shown above the list. If the installation moves to another name, the passkeys stop working (the password login stays); `php bin/threadsafe admin passkey remove-all` clears them and new ones are made at the new address.
 
-**With `web.requireTwoFactor`** a login with a passkey meets the requirement, and so does a passkey made in a session that waits for its second factor. A password alone does not, however many passkeys there are.
+**With `web.requireTwoFactor`** a login with a passkey meets the requirement, and so does the first passkey, made in a session that waits for its second factor. A password alone does not, however many passkeys there are. Once a passkey is registered (and no authenticator app is set up), log in with the passkey: the password alone leads to a page that says so. If the passkey is lost or cannot be used at this address, remove the passkeys on the server (below) and set up a new second factor.
 
 **If a device is lost**, in the order to try:
 
-1. Log in with the password (and the code of the app, if that is on), and remove the key on this page.
+1. Log in with the password (and the code of the app, if that is on), and remove the key on this page. With `web.requireTwoFactor` this needs the app or another passkey.
 2. With a shell: `php bin/threadsafe admin passkey list`, then `remove NAME` or `remove-all`.
 3. With FTP or the file manager: delete the file `passkeys.json` in the data directory.
 

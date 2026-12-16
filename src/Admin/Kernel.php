@@ -8,7 +8,6 @@ use Closure;
 use Throwable;
 use ThreadSafe\Api\ApiEndpoint;
 use ThreadSafe\App\TriggerService;
-use ThreadSafe\Auth\TwoFactorException;
 use ThreadSafe\Core\Paths;
 use ThreadSafe\Core\Version;
 use ThreadSafe\Schedule\CronSecret;
@@ -301,25 +300,22 @@ final class Kernel
 
     /**
      * `web.requireTwoFactor` (docs/PHASE11.md 3.7): a login without a second factor reaches the page where one is set up, the way out, and
-     * nothing else. A file of the factor that cannot be read does not block here (the login refuses it already).
+     * nothing else; where a passkey is registered already, it reaches only the way out and the page that says so ({@see SecondFactorRule}).
      */
     private function secondFactorRequired(Services $services, Context $context, string $method, string $route, bool $isScript): ?Response
     {
-        if (!$services->config->requireTwoFactor() || in_array($method . ' ' . $route, ['GET /security', 'POST /security/start', 'POST /security/confirm', 'POST /security/cancel', 'POST /security/passkey/options', 'POST /security/passkey/register', 'POST /logout'], true)) {
+        $call = $method . ' ' . $route;
+        if (in_array($call, ['GET /security', 'POST /logout'], true)) {
             return null;
         }
-        // a login with a passkey (or a passkey made in this session) is two factors in one step
-        if (($context->session['mfa'] ?? '') === 'passkey') {
+        $rule = SecondFactorRule::of($services, $context);
+        $setUp = ['POST /security/start', 'POST /security/confirm', 'POST /security/cancel', 'POST /security/passkey/options', 'POST /security/passkey/register'];
+        if ($rule === SecondFactorRule::MET || ($rule === SecondFactorRule::SET_UP && in_array($call, $setUp, true))) {
             return null;
         }
-        try {
-            if ($services->twoFactor->isOn($context->user() ?? '')) {
-                return null;
-            }
-        } catch (TwoFactorException) {
-            return null;
-        }
-        $message = 'This installation requires a second factor for the login. Set it up here first (an authenticator app or a passkey).';
+        $message = $rule === SecondFactorRule::SET_UP
+            ? 'This installation requires a second factor for the login. Set it up here first (an authenticator app or a passkey).'
+            : 'This installation requires a second factor for the login, and a passkey is registered for it. Log out and log in with the passkey.';
         if ($isScript) {
             return Response::json(['status' => 'refused', 'error' => $message], 403);
         }
