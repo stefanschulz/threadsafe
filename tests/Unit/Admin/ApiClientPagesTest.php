@@ -9,6 +9,7 @@ use ThreadSafe\Api\ApiClientStore;
 use ThreadSafe\Api\ApiJob;
 use ThreadSafe\Api\ApiJobStore;
 use ThreadSafe\App\TriggerService;
+use ThreadSafe\Profile\SiteProfile;
 use ThreadSafe\Tests\Support\AdminBrowser;
 use ThreadSafe\Tests\Support\BackupFixture;
 use ThreadSafe\Tests\Support\TempDirectory;
@@ -53,6 +54,24 @@ final class ApiClientPagesTest extends TestCase
 
         $this->browser->post('/system/api/remove', ['name' => 'threadcare']);
         self::assertSame([], (new ApiClientStore($this->fixture->data . '/api-clients.json'))->all());
+    }
+
+    public function testTheProfilesOfAClientAreChangedInTheBrowser(): void
+    {
+        $this->browser->post('/system/api/add', ['name' => 'threadcare', 'profile_blog' => '1', 'url' => 'https://backup.example']);
+        $store = new ApiClientStore($this->fixture->data . '/api-clients.json');
+        $before = $store->find('threadcare');
+        self::assertStringContainsString('Change profiles', $this->page());
+
+        self::assertSame(303, $this->browser->post('/system/api/profiles', ['name' => 'threadcare'])->status);
+        self::assertSame(['blog'], $store->find('threadcare')?->profiles, 'a client keeps at least one profile');
+
+        $this->fixture->profiles->save(SiteProfile::fromArray(['id' => 'wiki', 'name' => 'Wiki', 'type' => 'generic', 'path' => $this->fixture->data, 'storage' => $this->fixture->storageDirectory]));
+        self::assertSame(303, $this->browser->post('/system/api/profiles', ['name' => 'threadcare', 'profile_wiki' => '1'])->status);
+        $after = $store->find('threadcare');
+        self::assertSame(['wiki'], $after?->profiles);
+        self::assertSame($before?->secret, $after->secret);
+        self::assertStringContainsString('api.client.changed', (string) file_get_contents($this->fixture->data . '/audit.log'));
     }
 
     public function testAMistakeMakesNoClient(): void

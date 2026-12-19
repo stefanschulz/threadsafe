@@ -121,11 +121,15 @@ final class ApiHolding
         });
     }
 
-    /** A removed client holds nothing any more. */
-    public function releaseAll(ApiClient $client): void
+    /**
+     * A removed client holds nothing any more, and one that lost a profile holds nothing of it.
+     *
+     * @param list<string> $keep the profiles whose holds stay
+     */
+    public function releaseAll(ApiClient $client, array $keep = []): void
     {
         foreach ($this->holds->all() as $hold) {
-            if (in_array($client->name, $hold['clients'], true) && $this->profiles->exists($hold['profile'])) {
+            if (in_array($client->name, $hold['clients'], true) && !in_array($hold['profile'], $keep, true) && $this->profiles->exists($hold['profile'])) {
                 $this->release(new ApiClient($client->name, $client->secret, [$hold['profile']], $client->created), $hold['profile'], $hold['backup']);
             }
         }

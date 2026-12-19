@@ -79,6 +79,27 @@ final class ApiCommandTest extends TestCase
         self::assertStringContainsString('api.client.removed', (string) file_get_contents($this->data . '/audit.log'));
     }
 
+    public function testTheProfilesOfAClientAreChanged(): void
+    {
+        file_put_contents($this->data . '/profiles/blog.json', '{}');
+        $this->cli(['client', 'add', 'threadcare', '--profile=shop', '--url=https://backup.example/']);
+        $secret = $this->secret();
+
+        [$code, $out] = $this->cli(['client', 'set', 'threadcare', '--profile=shop', '--profile=blog']);
+        self::assertSame(0, $code);
+        self::assertStringContainsString('shop, blog', $out);
+        self::assertStringNotContainsString('tsc1:', $out);
+        self::assertSame($secret, $this->secret());
+        self::assertSame(['shop', 'blog'], (new ApiClientStore($this->data . '/api-clients.json'))->find('threadcare')?->profiles);
+        self::assertStringContainsString('api.client.changed', (string) file_get_contents($this->data . '/audit.log'));
+
+        self::assertSame(2, $this->cli(['client', 'set', 'threadcare', '--profile=wiki'])[0]);
+        self::assertSame(2, $this->cli(['client', 'set', 'nobody', '--profile=shop'])[0]);
+        self::assertSame(1, $this->cli(['client', 'set', 'threadcare'])[0]);
+        self::assertSame(1, $this->cli(['client', 'set', 'threadcare', '--profile=shop', '--url=https://backup.example/'])[0]);
+        self::assertSame(['shop', 'blog'], (new ApiClientStore($this->data . '/api-clients.json'))->find('threadcare')?->profiles);
+    }
+
     public function testAnUnknownProfileMakesNoClient(): void
     {
         [$code, , $err] = $this->cli(['client', 'add', 'threadcare', '--profile=shop', '--profile=wiki', '--url=https://backup.example/']);

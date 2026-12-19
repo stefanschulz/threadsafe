@@ -196,6 +196,12 @@ final class ApiQueue
 
             return null;
         }
+        $client = (new ApiClientStore($this->data . '/api-clients.json'))->find($job->client);
+        if ($client !== null && !$client->mayAccess($job->profile)) {
+            $this->fail($job->id, 'unknown-profile', 'The client has no such profile any more.');
+
+            return null;
+        }
         $this->backups->assertNoActiveRun();
         $now = ($this->clock)();
         // the job is taken before the run is made, so that two processes cannot both start it

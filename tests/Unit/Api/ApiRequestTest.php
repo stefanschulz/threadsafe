@@ -10,6 +10,7 @@ use ThreadSafe\Admin\Kernel;
 use ThreadSafe\Api\ApiClient;
 use ThreadSafe\Api\ApiClientStore;
 use ThreadSafe\Api\ApiEndpoint;
+use ThreadSafe\Api\ApiJob;
 use ThreadSafe\Api\ApiJobStore;
 use ThreadSafe\Api\ApiQueue;
 use ThreadSafe\App\TriggerService;
@@ -126,6 +127,19 @@ final class ApiRequestTest extends TestCase
         $audit = (string) file_get_contents($this->fixture->data . '/audit.log');
         self::assertStringContainsString('"reason":"before update: akismet"', $audit);
         self::assertStringContainsString('"source":"request"', $audit);
+    }
+
+    public function testAQueuedJobOfAProfileThatTheClientLostDoesNotStart(): void
+    {
+        $queued = $this->ask();
+        (new ApiClientStore($this->fixture->data . '/api-clients.json'))->changeProfiles('threadcare', ['wiki']);
+
+        TriggerService::create($this->fixture->data)->work(static function (): void {
+        });
+
+        $job = (new ApiJobStore($this->fixture->data . '/api-jobs.json'))->all()[$queued['job']];
+        self::assertSame([ApiJob::FAILED, 'unknown-profile'], [$job->state, $job->error]);
+        self::assertSame([], $this->fixture->runs->all('backup'));
     }
 
     public function testOneBackupAnHourAndAYoungOneIsAnswered(): void

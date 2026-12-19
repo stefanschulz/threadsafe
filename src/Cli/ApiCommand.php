@@ -22,7 +22,7 @@ use ThreadSafe\Web\AgentPairing;
 use ThreadSafe\Web\StateDirectory;
 
 /**
- * `threadsafe api client add | list | remove`: the programs that may ask this ThreadSafe for a backup (docs/PHASE19.md 3.1).
+ * `threadsafe api client add | set | list | remove`: the programs that may ask this ThreadSafe for a backup (docs/PHASE19.md 3.1).
  */
 final class ApiCommand implements Command
 {
@@ -40,18 +40,18 @@ final class ApiCommand implements Command
 
     public function summary(): string
     {
-        return 'The programs that may ask for a backup: add, list or remove a client';
+        return 'The programs that may ask for a backup: add, change, list or remove a client';
     }
 
     public function usage(): string
     {
-        return 'api client add NAME --profile=ID [--profile=ID ...] --url=ADDRESS | client list [--json] | client remove NAME';
+        return 'api client add NAME --profile=ID [--profile=ID ...] --url=ADDRESS | client set NAME --profile=ID [--profile=ID ...] | client list [--json] | client remove NAME';
     }
 
     public function options(): array
     {
         return [
-            new OptionSpec('profile', 'client add: a profile the client may ask about (repeat for several)', takesValue: true, valueName: 'ID', repeatable: true),
+            new OptionSpec('profile', 'client add and set: a profile the client may ask about (repeat for several; set takes the whole new list)', takesValue: true, valueName: 'ID', repeatable: true),
             new OptionSpec('url', 'client add: the address of this web interface as the client reaches it (https://host/path/)', takesValue: true, valueName: 'ADDRESS'),
             new OptionSpec('json', 'client list: output as JSON'),
         ];
@@ -60,15 +60,18 @@ final class ApiCommand implements Command
     public function run(Input $input, Output $output): ExitCode
     {
         if ($input->argument(0) !== 'client') {
-            throw new UsageError('Say what to do: api client add, list or remove.');
+            throw new UsageError('Say what to do: api client add, set, list or remove.');
         }
-        $action = $input->argument(1) ?? throw new UsageError('api client needs add, list or remove.');
+        $action = $input->argument(1) ?? throw new UsageError('api client needs add, set, list or remove.');
         $allowed = $action === 'list' ? 2 : 3;
         if (count($input->arguments()) > $allowed) {
             throw new UsageError('Unexpected argument "' . $input->arguments()[$allowed] . '".');
         }
-        if ($action !== 'add' && ($input->has('profile') || $input->has('url'))) {
-            throw new UsageError('--profile and --url belong to "api client add".');
+        if ($action !== 'add' && $action !== 'set' && $input->has('profile')) {
+            throw new UsageError('--profile belongs to "api client add" and "api client set".');
+        }
+        if ($action !== 'add' && $input->has('url')) {
+            throw new UsageError('--url belongs to "api client add".');
         }
         if ($action !== 'list' && $input->has('json')) {
             throw new UsageError('--json belongs to "api client list".');
@@ -78,9 +81,10 @@ final class ApiCommand implements Command
         try {
             return match ($action) {
                 'add' => $this->add($data, $input, $output),
+                'set' => $this->set($data, $input, $output),
                 'list' => $this->list($data, $input, $output),
                 'remove' => $this->remove($data, $input, $output),
-                default => throw new UsageError("Unknown action \"$action\" (api client add, list, remove)."),
+                default => throw new UsageError("Unknown action \"$action\" (api client add, set, list, remove)."),
             };
         } catch (ApiException | ConfigException $e) {
             throw new GuardFailed($e->getMessage(), 0, $e);
@@ -90,10 +94,7 @@ final class ApiCommand implements Command
     private function add(string $data, Input $input, Output $output): ExitCode
     {
         $name = $input->argument(2) ?? throw new UsageError('api client add needs a name, e.g. threadcare.');
-        $profiles = array_values(array_unique($input->values('profile')));
-        if ($profiles === []) {
-            throw new UsageError('Say which profiles the client may ask about: --profile=ID.');
-        }
+        $profiles = $this->wanted($input);
         $url = $input->value('url') ?? throw new UsageError('Say where the client reaches this web interface: --url=https://host/path/.');
         try {
             AgentPairing::checkAddress($url);
@@ -105,12 +106,7 @@ final class ApiCommand implements Command
         }
         $url = rtrim($url, '/') . '/';
 
-        $store = new ProfileStore($data . '/profiles');
-        foreach ($profiles as $id) {
-            if (!ProfileStore::validId($id) || !$store->exists($id)) {
-                throw new GuardFailed("There is no profile \"$id\".");
-            }
-        }
+        $this->assertProfiles($data, $profiles);
         StateDirectory::prepare($data);
         $audit = $this->audit($data);
         $client = (new ApiClientStore($data . '/api-clients.json'))->add($name, $profiles, (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z'), str_starts_with($url, 'http://'));
@@ -126,6 +122,48 @@ final class ApiCommand implements Command
         }
 
         return ExitCode::Ok;
+    }
+
+    private function set(string $data, Input $input, Output $output): ExitCode
+    {
+        $name = $input->argument(2) ?? throw new UsageError('api client set needs a name ("api client list" shows them).');
+        $profiles = $this->wanted($input);
+        $this->assertProfiles($data, $profiles);
+        $audit = $this->audit($data);
+        $client = (new ApiClientStore($data . '/api-clients.json'))->changeProfiles($name, $profiles);
+        // what it held of a profile that it lost is released: it cannot do that itself any more
+        (new ApiHolding($data, new ProfileStore($data . '/profiles')))->releaseAll($client, $client->profiles);
+        $audit->record('api.client.changed', '-', '', ['source' => 'command line', 'client' => $name, 'profiles' => implode(', ', $client->profiles)]);
+        $output->writeln("The client \"$name\" may now ask about: " . implode(', ', $client->profiles) . '.');
+        $output->writeln('Its pairing stays. Let the client read the list of profiles again.');
+
+        return ExitCode::Ok;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function wanted(Input $input): array
+    {
+        $profiles = array_values(array_unique($input->values('profile')));
+        if ($profiles === []) {
+            throw new UsageError('Say which profiles the client may ask about: --profile=ID.');
+        }
+
+        return $profiles;
+    }
+
+    /**
+     * @param list<string> $profiles
+     */
+    private function assertProfiles(string $data, array $profiles): void
+    {
+        $store = new ProfileStore($data . '/profiles');
+        foreach ($profiles as $id) {
+            if (!ProfileStore::validId($id) || !$store->exists($id)) {
+                throw new GuardFailed("There is no profile \"$id\".");
+            }
+        }
     }
 
     private function list(string $data, Input $input, Output $output): ExitCode

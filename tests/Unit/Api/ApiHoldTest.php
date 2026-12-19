@@ -92,6 +92,19 @@ final class ApiHoldTest extends TestCase
         self::assertFalse($this->holding()->release($this->client, 'blog', $backup));
     }
 
+    public function testAProfileThatAClientLosesIsReleased(): void
+    {
+        $backup = $this->answered();
+        $this->holding()->hold($this->client, 'blog', $backup);
+        $lost = new ApiClient('threadcare', $this->client->secret, ['wiki'], '');
+
+        $this->holding()->releaseAll($lost, ['blog']);
+        self::assertTrue($this->pinned($backup), 'a profile that stays keeps its holds');
+
+        $this->holding()->releaseAll($lost, $lost->profiles);
+        self::assertFalse($this->pinned($backup));
+    }
+
     public function testAReleaseLeavesThePinOfAPersonAndOfAnotherClient(): void
     {
         $catalog = new CatalogService($this->fixture->profiles, $this->fixture->runs);

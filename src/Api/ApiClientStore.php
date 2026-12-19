@@ -69,6 +69,30 @@ final class ApiClientStore
     }
 
     /**
+     * Gives a client another list of profiles. Its secret stays, so the pairing that the client holds goes on working.
+     *
+     * @param list<string> $profiles
+     *
+     * @throws ApiException there is no such client, no profile is given, or the file cannot be written
+     */
+    public function changeProfiles(string $name, array $profiles): ApiClient
+    {
+        $profiles = array_values(array_unique($profiles));
+        if ($profiles === []) {
+            throw new ApiException('A client needs at least one profile.');
+        }
+
+        return $this->locked(function () use ($name, $profiles): ApiClient {
+            $clients = $this->read();
+            $old = $clients[$name] ?? throw new ApiException("There is no client \"$name\".");
+            $clients[$name] = new ApiClient($name, $old->secret, $profiles, $old->created, $old->plain);
+            $this->write($clients);
+
+            return $clients[$name];
+        });
+    }
+
+    /**
      * @return bool false: there was no such client
      *
      * @throws ApiException

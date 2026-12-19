@@ -11,12 +11,13 @@ In the browser: **System > API**, choose a name, the profiles and the address of
 
 ```bash
 php bin/threadsafe api client add companion --profile=shop --profile=blog --url=https://backup.example.org/
+php bin/threadsafe api client set companion --profile=shop --profile=blog --profile=wiki
 php bin/threadsafe api client list
 php bin/threadsafe api client remove companion
 ```
 
 The **pairing string** (`tsc1:...`) is shown once. It is as secret as a password; enter it in the client. It holds the address, the name of the client, its secret and
-a fingerprint of the secret, which the list shows too. To change anything, remove the client and make a new one.
+a fingerprint of the secret, which the list shows too. Which profiles a client may ask about can be changed afterwards (*Change profiles* beside the client, or `api client set`, which takes the whole new list): its pairing stays, and the client gets the new list with its next `api/profiles` (in ThreadCare: *Read profiles again*). A profile taken away is closed to it at once: the backups of it that the client held are released, and a requested backup that has not started yet fails with `unknown-profile`. To change the address or the secret, remove the client and make a new one.
 
 The address should be `https://`. A client that was made with an `http://` address may call unencrypted.
 

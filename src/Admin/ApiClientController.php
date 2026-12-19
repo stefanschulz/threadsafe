@@ -39,7 +39,13 @@ final class ApiClientController
         $rows = '';
         foreach ($clients as $client) {
             $names = array_map(static fn (string $id): string => isset($profiles[$id]) ? $id : "$id (no such profile)", $client->profiles);
-            $rows .= '<tr><td><strong>' . Html::e($client->name) . '</strong></td><td>' . Html::e(implode(', ', $names)) . '</td><td><code>'
+            $change = '';
+            if ($profiles !== []) {
+                $change = '<details class="help plain"><summary>Change profiles</summary><div class="help-body">' . View::form($context, '/system/api/profiles',
+                    '<input type="hidden" name="name" value="' . Html::e($client->name) . '"><fieldset><legend>' . Html::e($client->name) . ' may ask about</legend>'
+                    . $this->boxes($profiles, $client->profiles) . '</fieldset><button type="submit">Save the profiles of ' . Html::e($client->name) . '</button>') . '</div></details>';
+            }
+            $rows .= '<tr><td><strong>' . Html::e($client->name) . '</strong></td><td>' . Html::e(implode(', ', $names)) . $change . '</td><td><code>'
                 . Html::e(AgentPairing::readable(AgentPairing::fingerprint($client->secret))) . '</code></td><td>' . Html::e($client->created) . '</td><td>'
                 . View::form($context, '/system/api/remove', '<input type="hidden" name="name" value="' . Html::e($client->name) . '"><button type="submit" class="secondary">Remove ' . Html::e($client->name) . '</button>', 'inline')
                 . '</td></tr>';
@@ -51,10 +57,7 @@ final class ApiClientController
         if ($profiles === []) {
             return $html . '<p>A client needs a site profile; there is none yet.</p>';
         }
-        $boxes = '';
-        foreach ($profiles as $id => $name) {
-            $boxes .= View::checkbox('profile_' . $id, $name === $id ? $id : "$name ($id)", false);
-        }
+        $boxes = $this->boxes($profiles, []);
         $request = $context->request;
         $address = ($request->https ? 'https' : 'http') . '://' . ($request->header('host') ?? 'YOUR-HOST') . $context->urls->base . '/' . ($context->urls->pretty ? '' : 'index.php/');
 
@@ -72,12 +75,7 @@ final class ApiClientController
     {
         $name = trim((string) $context->request->post('name'));
         $url = trim((string) $context->request->post('url'));
-        $chosen = [];
-        foreach (array_keys($this->profiles()) as $id) {
-            if ($context->request->post('profile_' . $id) !== null) {
-                $chosen[] = (string) $id;
-            }
-        }
+        $chosen = $this->chosen($context);
         try {
             AgentPairing::checkAddress($url);
             if (parse_url($url, PHP_URL_QUERY) !== null) {
@@ -105,6 +103,25 @@ final class ApiClientController
     /**
      * @param array<string, string> $params
      */
+    public function change(Context $context, array $params = []): Response
+    {
+        $name = (string) $context->request->post('name');
+        try {
+            $client = $this->clients()->changeProfiles($name, $this->chosen($context));
+            // what it held of a profile that it lost is released: it cannot do that itself any more
+            (new ApiHolding($this->services->data, new ProfileStore($this->services->data . '/profiles')))->releaseAll($client, $client->profiles);
+            $this->services->audit->record('api.client.changed', $context->user() ?? '-', $context->request->remoteAddress, ['client' => $name, 'profiles' => implode(', ', $client->profiles)]);
+            $context->flash('ok', "The profiles of the client \"$name\" are saved. Its pairing stays; let it read the list of profiles again.");
+        } catch (ApiException $e) {
+            $context->flash('error', $e->getMessage());
+        }
+
+        return $this->back($context);
+    }
+
+    /**
+     * @param array<string, string> $params
+     */
     public function remove(Context $context, array $params = []): Response
     {
         $name = (string) $context->request->post('name');
@@ -122,6 +139,33 @@ final class ApiClientController
         }
 
         return $this->back($context);
+    }
+
+    /**
+     * @param array<string, string> $profiles id => name
+     * @param list<string>          $ticked
+     */
+    private function boxes(array $profiles, array $ticked): string
+    {
+        $boxes = '';
+        foreach ($profiles as $id => $name) {
+            $boxes .= View::checkbox('profile_' . $id, $name === (string) $id ? (string) $id : "$name ($id)", in_array((string) $id, $ticked, true));
+        }
+
+        return $boxes;
+    }
+
+    /** @return list<string> the profiles that are ticked in the form */
+    private function chosen(Context $context): array
+    {
+        $chosen = [];
+        foreach (array_keys($this->profiles()) as $id) {
+            if ($context->request->post('profile_' . $id) !== null) {
+                $chosen[] = (string) $id;
+            }
+        }
+
+        return $chosen;
     }
 
     private function back(Context $context): Response

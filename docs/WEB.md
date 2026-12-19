@@ -291,7 +291,7 @@ The page has six **sections**, side by side under the title; one is shown at a t
 
 **Activity** - the audit log, the last 50 events; the button *See more* under the last five events on the dashboard leads straight to it (`/system?tab=activity`).
 
-**API** - the programs that may ask for a backup of some profiles: make a client (its pairing string is shown once) and remove it. Backups made that way are marked "(on request)" in the list, with the client and the reason it gave. See [API.md](API.md).
+**API** - the programs that may ask for a backup of some profiles: make a client (its pairing string is shown once), change the profiles it may ask about and remove it. Backups made that way are marked "(on request)" in the list, with the client and the reason it gave. See [API.md](API.md).
 
 ### Updating
 

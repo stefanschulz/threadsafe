@@ -280,6 +280,7 @@ button.link:hover { color: var(--brass-bright); background: none; }
 details.help { margin: 0.5rem 0 1rem; }
 details.help > summary { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.2rem 0.6rem 0.2rem 0.3rem; color: var(--text-soft); font-size: 0.9rem; font-weight: 500; list-style: none; cursor: pointer; border: 1px solid var(--border); border-radius: 999px; background: var(--panel-2); }
 details.help > summary::-webkit-details-marker { display: none; }
+details.help.plain > summary { padding-left: 0.6rem; }
 details.help > summary:hover { color: var(--text); border-color: var(--border-strong); }
 .help-mark { display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; color: var(--on-brass); font: 700 0.8rem/1 var(--mono); background: var(--brass-fill); border-radius: 50%; }
 details.help[open] > summary { color: var(--text); border-color: var(--brass-edge); }

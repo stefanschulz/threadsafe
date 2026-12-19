@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Added
+
+- **The profiles of an API client can be changed** (*System > API*, *Change profiles*; `threadsafe api client set`). The pairing stays; see [docs/API.md](docs/API.md) section 1.
+
 ## [1.6.2] - 2026-12-16
 
 A security release. Updating is recommended. **A site with an agent needs the new agent for two of the fixes:** upload the 1.6.2 ZIP of the connector (WordPress, PrestaShop or Joomla) over the installed one, or replace `threadsafe-backup.php` where the tool is used by itself; the pairing, the settings and the archives stay. **Passkeys on a port other than 443:** passkeys that exist are used at the usual https port; if the interface is opened at another one, set `web.passkeyOrigin` to that address before you log in with a passkey again, or add the passkey again there ([docs/WEB.md](docs/WEB.md), "Passkeys").
