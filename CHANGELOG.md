@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-19
+
+**The profiles of an API client can be changed**, without pairing it again. Nothing else changes; the connectors need no update. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8.
+
 ### Added
 
 - **The profiles of an API client can be changed** (*System > API*, *Change profiles*; `threadsafe api client set`). The pairing stays; see [docs/API.md](docs/API.md) section 1.
