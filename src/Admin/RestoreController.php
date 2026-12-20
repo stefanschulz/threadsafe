@@ -61,10 +61,10 @@ final class RestoreController
         $body = '<p>Restoring <strong>' . Html::e($base) . '</strong> (' . Html::e($application) . ', ' . Html::e(SpaceCheck::format($entry->sidecar->size())) . ') onto a server of your choice takes four steps. '
             . 'The restore is done by a separate tool, <code>threadsafe-restore.php</code>, which you put on the <em>target</em> server; it removes itself when it is done.</p>'
             . '<section class="block"><h2>The steps</h2><ol class="steps">'
-            . '<li><strong>Get the tool and a key.</strong> ' . $this->tools($context) . '</li>'
-            . '<li><strong>Upload</strong> <code>threadsafe-restore.php</code>, <code>threadsafe-restore-key.php</code> and ' . (count($entry->sidecar->parts) === 1 ? 'the archive' : 'all ' . count($entry->sidecar->parts) . ' parts of the backup') . ' into the (empty) directory of the new site on the target server.'
+            . '<li><strong>Get the tool.</strong> ' . $this->tools($context) . '</li>'
+            . '<li><strong>Upload</strong> <code>threadsafe-restore.php</code> (and the key file, if you downloaded one) and ' . (count($entry->sidecar->parts) === 1 ? 'the archive' : 'all ' . count($entry->sidecar->parts) . ' parts of the backup') . ' into the (empty) directory of the new site on the target server.'
             . ' <a href="' . Html::e($context->urls->to("/profiles/$profileId/backups/$base/download")) . '">Download the backup</a>, or copy it from the storage directory by SFTP.</li>'
-            . '<li><strong>Open</strong> <code>threadsafe-restore.php</code> in the browser of the target server and enter the key.' . ($entry->sidecar->encryption !== null ? ' The backup is <strong>encrypted</strong>: on the page where you choose the backup, enter its <strong>secret key</strong> (the line <code>AGE-SECRET-KEY-1...</code> of the key file)' . ($entry->sidecar->encryption['passphrase'] ? ' or the <strong>passphrase</strong> you gave when you made it' : '') . '. This server does not have it, and without it nobody can open the backup. The target PHP needs the <code>sodium</code> extension.' : '') . '</li>'
+            . '<li><strong>Open</strong> <code>threadsafe-restore.php</code> in the browser of the target server and enter the key: it is in <code>threadsafe-restore-key.php</code> next to the tool.' . ($entry->sidecar->encryption !== null ? ' The backup is <strong>encrypted</strong>: on the page where you choose the backup, enter its <strong>secret key</strong> (the line <code>AGE-SECRET-KEY-1...</code> of the key file)' . ($entry->sidecar->encryption['passphrase'] ? ' or the <strong>passphrase</strong> you gave when you made it' : '') . '. This server does not have it, and without it nobody can open the backup. The target PHP needs the <code>sodium</code> extension.' : '') . '</li>'
             . '<li><strong>Answer the questions</strong> (the new address, the new database) and let it run. It checks the target first and refuses to write into a directory or a database that is not empty.</li></ol></section>'
             . '<section class="block"><h2>The parts to upload</h2><div class="scroll"><table><thead><tr><th>File</th><th>Size</th><th>SHA-256</th></tr></thead><tbody>' . $parts . '</tbody></table></div></section>'
             . '<section class="block"><h2>What the target needs</h2><ul>'
@@ -81,9 +81,9 @@ final class RestoreController
     {
         return '<div class="actions">'
             . '<a class="button" href="' . Html::e($context->urls->to('/restore-php')) . '">Download threadsafe-restore.php</a> '
-            . View::form($context, '/restore-key', '<button type="submit" name="mode" value="file">Download threadsafe-restore-key.php with a new key</button>', 'inline')
+            . View::form($context, '/restore-key', '<button type="submit" name="mode" value="file">Download a key file</button>', 'inline')
             . ' ' . View::form($context, '/restore-key', '<button type="submit" name="mode" value="show" class="secondary">Show a new key instead</button>', 'inline')
-            . '</div><p class="hint">The key is not stored on this server. Keep it until the restore is done; then delete the key file.</p>';
+            . '</div><p class="hint">A key file is not needed: the tool makes one with a random key, which you read by FTP. To skip that, download a key file here and upload it with the tool; its key is not stored on this server.</p>';
     }
 
     /**

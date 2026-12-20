@@ -291,14 +291,8 @@ For the one-off case where nothing should stay on the server: a backup before an
 
 ### 11.1 In the browser
 
-1. **Upload** `threadsafe-backup.php` to the directory of the site (the document root of a site, or a directory below it) and create the key file next to it, `threadsafe-backup-key.php`, with a secret of your own choice (at least 8 characters):
-
-   ```php
-   <?php return 'a secret you choose';
-   ```
-
-   It is a PHP file so that nobody can fetch it as text. **Without it the tool does nothing and writes nothing.** A wrong key is slowed down (a throttle, as in the restore wizard).
-2. **Open** `https://your-site.example/threadsafe-backup.php` and enter the key.
+1. **Upload** `threadsafe-backup.php` to the directory of the site (the document root of a site, or a directory below it).
+2. **Open** `https://your-site.example/threadsafe-backup.php`. On the first visit the tool makes `threadsafe-backup-key.php` next to itself, with a random key. Read it by FTP or with the file manager of your host and type the text between the quotes: only someone with access to the files can go on. A wrong key is slowed down (a throttle, as in the restore wizard). A key file of your own, put there first, is used as it is (`<?php return 'a secret you choose';`, at least 8 characters); it is also what you do if the tool may not write there. A tool that is set up for an agent ([CONNECTOR.md](CONNECTOR.md)) is given no key file.
 3. **Site.** The directory (by default the one of the tool; see 11.3 for the others) and the kind of website. *Detect it* looks at the directory and says what it found - PrestaShop 9, Joomla, WordPress - and where the database access comes from (the application's own configuration file). A site of no known kind is the generic type: the page asks for the database (host, port, name, user, password, table prefix) or for the tick "this site has no database". The connection is tested before you go on.
 4. **Options.** *Who may open this backup?*
    - **A key pair made here** (the default): the secret key is shown **once**, with *Copy*, *Save as a file* and *Print*. Keep it away from this server; the tool stores no secret key anywhere. Tick "I have stored it" to go on. The public half encrypts the backup.

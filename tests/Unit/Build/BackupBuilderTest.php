@@ -83,15 +83,17 @@ final class BackupBuilderTest extends TestCase
         self::assertDirectoryExists($this->directory . '/.threadsafe-backup', 'the tool unpacked itself as usual');
     }
 
-    public function testWithoutTheLibraryConstantAWebRequestStillNeedsTheKeyFile(): void
+    public function testAPersonAtAnAgentToolWithoutAKeyFileIsRefused(): void
     {
         $file = $this->directory . '/threadsafe-backup.php';
         (new BackupBuilder(dirname(__DIR__, 3), '0.1.0'))->build($file);
+        mkdir($this->directory . '/.threadsafe-backup/data-abc', 0700, true);
+        file_put_contents($this->directory . '/.threadsafe-backup/data-abc/agent.json', '{}');
 
         [$output] = $this->php('$_SERVER["REQUEST_METHOD"] = "GET"; require ' . var_export($file, true) . ';');
 
         self::assertStringContainsString('No access key yet', $output);
-        self::assertDirectoryDoesNotExist($this->directory . '/.threadsafe-backup', 'nothing is written until a person has put a key file there');
+        self::assertFileDoesNotExist($this->directory . '/threadsafe-backup-key.php', 'an agent tool is given no key');
     }
 
     public function testTheFileLeadsWithTheStubOfTheBackupTool(): void
@@ -144,17 +146,31 @@ final class BackupBuilderTest extends TestCase
         self::assertStringNotContainsString('final class RestoreCommand', $bundleOfBackup, 'the restore command is the restore tool\'s');
     }
 
-    public function testWithoutAKeyFileTheToolOnlyExplainsAndWritesNothingOnTheWeb(): void
+    public function testTheRefusalOfAnAgentToolIsAPageInTheStyleOfTheWizard(): void
     {
         $site = $this->directory . '/site';
         mkdir($site);
         copy($this->build($site), $site . '/threadsafe-backup.php');
+        mkdir($site . '/.threadsafe-backup/data-abc', 0700, true);
+        file_put_contents($site . '/.threadsafe-backup/data-abc/agent.json', '{}');
 
-        [$output] = $this->php('$_SERVER["REQUEST_METHOD"] = "GET"; include $argv[1];', $site . '/threadsafe-backup.php');
+        [$output, $errors] = $this->php('$_SERVER["REQUEST_METHOD"] = "GET"; include $argv[1];', $site . '/threadsafe-backup.php');
 
-        self::assertStringContainsString('does nothing until you give it a key', $output);
-        self::assertStringContainsString('threadsafe-backup-key.php', $output);
-        self::assertSame(['threadsafe-backup.php'], array_values(array_diff(scandir($site) ?: [], ['.', '..'])), 'nothing was written');
+        self::assertSame('', $errors);
+        self::assertStringStartsWith('<!doctype html>', $output);
+        self::assertStringContainsString('<title>No access key yet - ThreadSafe backup</title>', $output);
+        self::assertStringContainsString('<h1><svg class="logo"', $output, 'the logo');
+        self::assertStringContainsString('--brass-fill:#e0a13d', $output, 'the palette of the wizard');
+        self::assertStringContainsString('<h2>No access key yet</h2>', $output);
+        self::assertStringContainsString("<pre><code>&lt;?php return 'a secret you choose';</code></pre>", $output);
+        self::assertStringNotContainsString(' style=', $output, 'the policy of the page allows a style element, no style attribute');
+        self::assertSame(1, substr_count($output, '<script'), 'one script: the copy button');
+        self::assertSame(1, preg_match('/<script nonce="([0-9a-f]{32})">/', $output, $nonce));
+        self::assertStringContainsString("say('Copy to clipboard',COPY)", $output, 'the words are the tooltip and the name of the button');
+        self::assertStringContainsString('button.title=text', $output);
+        self::assertStringNotContainsString('textContent=', $output, 'the button shows a symbol and no text');
+        self::assertStringContainsString("row.className='copyrow'", $output, 'the button stands right of the block');
+        self::assertStringContainsString('navigator.clipboard.writeText', $output);
     }
 
     public function testAnAgentRequestGetsNothingFromAToolThatWasNeverSetUpForAnAgent(): void

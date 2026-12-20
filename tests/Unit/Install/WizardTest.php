@@ -70,13 +70,15 @@ final class WizardTest extends TestCase
         return [$cookie[1] ?? '', $csrf[1] ?? ''];
     }
 
-    public function testWithoutAKeyFileNothingHappens(): void
+    public function testWithoutAKeyFileTheInstallerMakesOneAndAsksForIt(): void
     {
         $response = $this->send();
 
-        self::assertSame(403, $response->status);
-        self::assertStringContainsString('does nothing until you give it a key', $response->body);
-        self::assertDirectoryDoesNotExist($this->docroot . '/.threadsafe-install');
+        self::assertSame(200, $response->status);
+        self::assertStringContainsString('between the quotes', $response->body);
+        $key = include $this->docroot . '/threadsafe-install-key.php';
+        self::assertMatchesRegularExpression('/^[0-9a-f]{5}(-[0-9a-f]{5}){3}$/', $key);
+        self::assertStringNotContainsString($key, $response->body, 'only somebody who reads the files learns it');
     }
 
     public function testAKeyThatIsTooShortIsRefused(): void

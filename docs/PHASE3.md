@@ -57,6 +57,9 @@ A restore tool left on a web server is an invitation: whoever finds the address 
 - The **command line needs no key**: shell access is already trusted.
 - The wizard warns when it is reached over plain HTTP from another host (the key and the database password cross the network in clear text) and asks the person to confirm; many restore targets have no certificate yet, so this is a warning, not a block.
 - At the end `threadsafe-restore.php`, `threadsafe-restore-key.php` and the state directory are deleted and, on request, the archive parts. A reminder is shown if deleting fails (read-only directory).
+
+**Changed after 1.8.0:** the tool (and the installer, the backup tool and the setup of the web interface) no longer waits for the person to create the key file: if there is none it writes one with a random secret, which only somebody with access to the files can read. A file the person put there is used as before. A backup tool that is set up for an agent is given none (`Web\AccessKey::create()`).
+
 ### 3.3 The restore engine
 
 A `Task` like the backup run (`src/Engine`), phases in this order:

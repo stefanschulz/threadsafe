@@ -94,14 +94,15 @@ final class WizardTest extends TestCase
 
     // ----------------------------------------------------------------------------------------------- access
 
-    public function testWithoutAKeyFileTheToolOnlyExplainsAndWritesNothing(): void
+    public function testWithoutAKeyFileTheToolMakesOneAndAsksForIt(): void
     {
         $response = (new WizardClient($this->wizard()))->get();
 
-        self::assertSame(403, $response->status);
-        self::assertStringContainsString('threadsafe-restore-key.php', $response->body);
-        self::assertStringContainsString('&lt;?php return', $response->body);
-        self::assertSame(['.', '..'], scandir($this->web), 'not even the state directory is made');
+        self::assertSame(200, $response->status);
+        self::assertStringContainsString('between the quotes', $response->body);
+        $key = include $this->web . '/threadsafe-restore-key.php';
+        self::assertMatchesRegularExpression('/^[0-9a-f]{5}(-[0-9a-f]{5}){3}$/', $key);
+        self::assertStringNotContainsString($key, $response->body, 'only somebody who reads the files learns it');
     }
 
     public function testAnErrorBeforeTheLoginGivesAStrangerNeitherTheMessageNorAPath(): void

@@ -137,39 +137,14 @@ final class InstallBuilderTest extends TestCase
         self::assertSame('[]', $output, 'classes the bundle does not declare');
     }
 
-    public function testWithoutAKeyFileTheInstallerOnlyExplainsAndWritesNothing(): void
+    public function testTheStubDoesNotAskForAKeyFileTheInstallerMakesItsOwn(): void
     {
         $site = $this->site(withKey: false);
 
         [$output] = $this->php('$_SERVER["REQUEST_METHOD"] = "GET"; include $argv[1];', $site . '/threadsafe-install.php');
 
-        self::assertStringContainsString('does nothing until you give it a key', $output);
-        self::assertStringContainsString("<pre><code>&lt;?php return 'a secret you choose';</code></pre>", $output);
-        self::assertStringContainsString('<code>threadsafe-install-key.php</code> next to <code>threadsafe-install.php</code>', $output);
-        self::assertSame(['threadsafe-install.php'], array_values(array_diff(scandir($site) ?: [], ['.', '..'])), 'nothing was written');
-    }
-
-    public function testTheNoticeOfTheStubIsAPageInTheStyleOfTheWizard(): void
-    {
-        $site = $this->site(withKey: false);
-
-        [$output, $errors] = $this->php('$_SERVER["REQUEST_METHOD"] = "GET"; include $argv[1];', $site . '/threadsafe-install.php');
-
-        self::assertSame('', $errors);
-        self::assertStringStartsWith('<!doctype html>', $output);
-        self::assertStringContainsString('<title>No access key yet - ThreadSafe installer</title>', $output);
-        self::assertStringContainsString('<h1><svg class="logo"', $output, 'the logo');
-        self::assertStringContainsString('<span>ThreadSafe installer</span>', $output);
-        self::assertStringContainsString('--brass-fill:#e0a13d', $output, 'the palette of the wizard');
-        self::assertStringContainsString('<h2>No access key yet</h2>', $output);
-        self::assertStringNotContainsString(' style=', $output, 'the policy of the page allows a style element, no style attribute');
-        self::assertSame(1, substr_count($output, '<script'), 'one script: the copy button');
-        self::assertSame(1, preg_match('/<script nonce="([0-9a-f]{32})">/', $output, $nonce));
-        self::assertStringContainsString("say('Copy to clipboard',COPY)", $output, 'the words are the tooltip and the name of the button');
-        self::assertStringContainsString('button.title=text', $output);
-        self::assertStringNotContainsString('textContent=', $output, 'the button shows a symbol and no text');
-        self::assertStringContainsString("row.className='copyrow'", $output, 'the button stands right of the block');
-        self::assertStringContainsString('navigator.clipboard.writeText', $output);
+        self::assertStringNotContainsString('No access key', $output);
+        self::assertDirectoryExists($site . '/.threadsafe-install', 'unpacked: the program is there to make the key file');
     }
 
     public function testOnlyTheScriptWithTheNonceOfTheAnswerMayRun(): void

@@ -127,9 +127,25 @@ final class KernelTest extends TestCase
         self::assertSame(404, $this->send('POST', '/login', ['user' => 'admin', 'password' => self::PASSWORD])->status);
     }
 
-    public function testSwitchedOnWithoutAnAdministratorSaysHowToSetOne(): void
+    public function testSwitchedOnWithoutAnAdministratorMakesTheSetupKeyAndLeadsToTheSetup(): void
     {
         mkdir($this->data, 0700, true);
+        Config::defaults()->with('web.enabled', true)->save($this->data . '/config.json');
+
+        $response = $this->send('GET', '/');
+
+        self::assertSame(303, $response->status);
+        self::assertSame('/setup', $response->header('Location'));
+        $key = include $this->data . '/setup-key.php';
+        self::assertMatchesRegularExpression('/^[0-9a-f]{5}(-[0-9a-f]{5}){3}$/', $key);
+        $page = $this->send('GET', '/setup');
+        self::assertStringContainsString('setup-key.php', $page->body);
+        self::assertStringNotContainsString($key, $page->body);
+    }
+
+    public function testWhenNoSetupKeyCanBeMadeThePageSaysHowToSetAPassword(): void
+    {
+        mkdir($this->data . '/setup-key.php', 0700, true); // nothing can be written under this name
         Config::defaults()->with('web.enabled', true)->save($this->data . '/config.json');
 
         $response = $this->send('GET', '/');

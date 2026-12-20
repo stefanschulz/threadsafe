@@ -47,9 +47,9 @@ php bin/threadsafe restore /var/backups/threadsafe/shop/<backup>.zip --root=/var
     --to=new.example.org --db-host=localhost --db-name=newshop --db-user=newshop --db-password-file=/root/newshop.pw
 ```
 
-On a host without ThreadSafe, upload `threadsafe-restore.php`, a key file and the backup, open the file in the browser and follow the wizard: [docs/RESTORE.md](docs/RESTORE.md). Keep a copy of `threadsafe-restore.php` (from a release) with your backups.
+On a host without ThreadSafe, upload `threadsafe-restore.php` and the backup, open the file in the browser and follow the wizard: [docs/RESTORE.md](docs/RESTORE.md). Keep a copy of `threadsafe-restore.php` (from a release) with your backups.
 
-To back up a site **without installing anything**, upload `threadsafe-backup.php` and a key file to the site, open the file in the browser, and follow the wizard (it makes an encrypted backup, lets you download it and deletes itself on request): [docs/BACKUP.md](docs/BACKUP.md) section 11.
+To back up a site **without installing anything**, upload `threadsafe-backup.php` to the site, open the file in the browser, and follow the wizard (it makes an encrypted backup, lets you download it and deletes itself on request): [docs/BACKUP.md](docs/BACKUP.md) section 11.
 
 Passwords are never options of a command, only `--...-file` or the environment. Backups hold customer data: keep the storage directory outside the web root.
 

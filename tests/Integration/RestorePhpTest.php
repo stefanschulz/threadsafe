@@ -110,7 +110,7 @@ final class RestorePhpTest extends IntegrationTestCase
         self::assertSame([], array_values(array_filter(scandir($web) ?: [], static fn (string $f): bool => !in_array($f, ['.', '..'], true) && !str_ends_with($f, '.zip') && !str_ends_with($f, '.json'))), 'only the backup is left');
     }
 
-    public function testTheSingleFileDoesNothingWithoutAKey(): void
+    public function testTheSingleFileMakesItsKeyOnTheFirstVisit(): void
     {
         [, $web] = $this->upload();
         unlink($web . '/threadsafe-restore-key.php');
@@ -119,9 +119,9 @@ final class RestorePhpTest extends IntegrationTestCase
 
         $page = $this->wizard->request('GET', '/');
 
-        self::assertSame(403, $page['status']);
-        self::assertStringContainsString('does nothing until you give it a key', $page['body']);
-        self::assertDirectoryDoesNotExist($web . '/.threadsafe-restore', 'nothing was written');
+        self::assertSame(200, $page['status']);
+        self::assertStringContainsString('between the quotes', $page['body']);
+        self::assertFileExists($web . '/threadsafe-restore-key.php');
     }
 
     public function testTheSingleFileRestoresInAShellWithoutAKey(): void

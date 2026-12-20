@@ -62,6 +62,7 @@ final class BuildRestoreToolTest extends TestCase
         self::assertFileExists($target);
         self::assertStringNotContainsString('development build (version', $output, 'a named file is not "the default build"');
         $page = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('$_SERVER["REQUEST_METHOD"] = "GET"; include $argv[1];') . ' ' . escapeshellarg($target));
-        self::assertStringStartsWith('<!doctype html>', $page, 'the first page of the built tool, without a key file, is the designed one');
+        self::assertStringNotContainsString('No access key', $page, 'no key file is asked for before the program runs, which makes it');
+        self::assertDirectoryExists(dirname($target) . '/.threadsafe-restore', 'the built file unpacks itself');
     }
 }

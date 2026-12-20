@@ -51,10 +51,11 @@ final class ToolStubTest extends TestCase
     }
 
     #[DataProvider('tools')]
-    public function testTheKeyFileIsAskedForBeforeAnythingIsWrittenOnTheWeb(string $stub, string $key, string $entry, string $directory): void
+    public function testNoToolAsksForAKeyFileInItsStubExceptAnAgentTool(string $stub, string $key, string $entry, string $directory): void
     {
-        self::assertLessThan(strpos($stub, 'mkdir'), strpos($stub, "$key'"), 'the key check comes before the first directory is made');
-        self::assertStringContainsString("is_file(\$threadsafeBase . '/$key')", $stub);
+        $asks = str_contains($stub, "is_file(\$threadsafeBase . '/$key')");
+
+        self::assertSame($key === 'threadsafe-backup-key.php', $asks, 'the program makes the key file itself; only a tool that is set up for an agent has none on purpose');
     }
 
     #[DataProvider('tools')]
@@ -79,9 +80,11 @@ final class ToolStubTest extends TestCase
 
     public function testOnlyTheBackupToolLetsARequestForItsAgentPassWithoutAKeyFile(): void
     {
-        $gate = " && !defined('THREADSAFE_LIBRARY') && !(isset(\$_GET['api']) && (defined('THREADSAFE_WORKSPACE') || ((\$threadsafeAgent = glob(\$threadsafeBase . '/.threadsafe-backup/data-*/agent.json')) && count(\$threadsafeAgent) > 0)))";
+        $stub = ToolStub::backup('test');
 
-        self::assertStringContainsString("is_file(\$threadsafeBase . '/threadsafe-backup-key.php')$gate) {", ToolStub::backup('test'), 'only a tool that was set up for an agent: a plugin defined the workspace, or an agent has its settings');
+        self::assertStringContainsString("defined('THREADSAFE_WORKSPACE') || ((\$threadsafeAgent = glob(\$threadsafeBase . '/.threadsafe-backup/data-*/agent.json'))", $stub, 'set up for an agent: a plugin defined the workspace, or an agent has its settings');
+        self::assertStringContainsString("!defined('THREADSAFE_LIBRARY') && isset(\$_GET['api']) !== \$threadsafeConfigured) {", $stub, 'refused: a person at an agent tool, and a stranger who asks for an agent that is not there');
+        self::assertLessThan(strpos($stub, 'mkdir'), strpos($stub, '$threadsafeConfigured'), 'before the first directory is made');
         self::assertStringNotContainsString('THREADSAFE_WORKSPACE', ToolStub::restore('test'));
         self::assertStringNotContainsString("\$_GET['api']", ToolStub::restore('test'));
         self::assertStringNotContainsString("\$_GET['api']", ToolStub::installer('test'));
@@ -99,7 +102,10 @@ final class ToolStubTest extends TestCase
     public function testTheBackupStubIsTheRestoreStubWithOtherNames(): void
     {
         $library = "if (defined('THREADSAFE_LIBRARY')) {\n    return;\n}\n";
-        $withoutTheAgent = str_replace($library, '', str_replace(" && !defined('THREADSAFE_LIBRARY') && !(isset(\$_GET['api']) && (defined('THREADSAFE_WORKSPACE') || ((\$threadsafeAgent = glob(\$threadsafeBase . '/.threadsafe-backup/data-*/agent.json')) && count(\$threadsafeAgent) > 0)))", '', ToolStub::backup('test')));
+        $backup = ToolStub::backup('test');
+        $from = (int) strpos($backup, '$threadsafeConfigured = ');
+        $gate = substr($backup, $from, (int) strpos($backup, '$threadsafeDir = ') - $from);
+        $withoutTheAgent = str_replace([$gate, $library], '', $backup);
         $asRestore = strtr($withoutTheAgent, [
             'backup tool' => 'restore tool', 'threadsafe-backup-key.php' => 'threadsafe-restore-key.php', '.threadsafe-backup' => '.threadsafe-restore',
             'tools/build-backup.php' => 'tools/build-restore.php', 'ThreadSafe\\Web\\BackupEntry::run' => 'ThreadSafe\\Web\\Entry::run', 'ThreadSafe backup' => 'ThreadSafe restore',

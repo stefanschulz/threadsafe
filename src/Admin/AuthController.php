@@ -359,7 +359,13 @@ final class AuthController
         return Response::redirect($context->urls->to('/login'))->withHeader(self::cookie('', $context, expire: true));
     }
 
-    /** What to say when the interface is on but nobody can log in yet. */
+    /** The interface is switched on and nobody can log in: the key of the setup page is made, if there is none. */
+    public function makeSetupKey(): void
+    {
+        $this->setupKey()->create(__FILE__);
+    }
+
+    /** What to say when the interface is on, nobody can log in and no key file could be made. */
     public function noAdministrator(Context $context): Response
     {
         $key = Html::e(basename($this->services->setupKeyFile()));
@@ -552,7 +558,7 @@ final class AuthController
     {
         $keyFile = Html::e(basename($this->services->setupKeyFile()));
         $inner = ($error !== '' ? '<p class="flash error" role="alert">' . Html::e($error) . '</p>' : '')
-            . '<p>Choose the password of the administrator. The key is the secret in <code>' . $keyFile . '</code> in the data directory.</p>'
+            . '<p>Choose the password of the administrator. The key is the text between the quotes in <code>' . $keyFile . '</code> in the data directory: read it by FTP or with the file manager of the host.</p>'
             . ($key !== ''
                 ? '<input type="hidden" name="key" value="' . Html::e($key) . '"><p class="hint">The key from the installer is filled in.</p>'
                 : View::field('key', 'Key from ' . basename($this->services->setupKeyFile()), 'password', '', ['autocomplete' => 'off', 'required' => 'required']))

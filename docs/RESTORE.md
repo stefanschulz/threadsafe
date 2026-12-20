@@ -16,7 +16,7 @@ What the host needs: **PHP 8.4 or newer** with `zlib`, `mbstring` and `json`, an
 
 (If you run the web interface, the page of a backup has **How to restore it**: it builds `threadsafe-restore.php` from your installation and makes a new `threadsafe-restore-key.php` for you - [WEB.md](WEB.md). Otherwise build them as below.)
 
-You need three things next to each other in the (empty) web directory of the new site: the tool, a key file and the backup.
+You need the tool and the backup next to each other in the (empty) web directory of the new site. The key that lets you in is made by the tool.
 
 ```bash
 # on a machine with ThreadSafe (once; the same file restores every backup of every website type - keep a copy with your backups)
@@ -27,13 +27,13 @@ php tools/build-restore.php --key          # prints a random key and the line fo
 The file to keep and to hand out is the one of a release: `dist/release/threadsafe-restore.php` (made by `vendor/bin/phing`, with the version of the release, listed in `SHA256SUMS`), or the one that the page *Restore* of the web interface builds from the installed version. The development build is for trying out the source; its first page, the checks and the wizard are those of the current source, an older copy is not.
 
 1. Upload `threadsafe-restore.php` and **all parts of the backup** (`shop_20261020-123456_ab12cd34.zip`, or `...-p01.zip`, `-p02.zip` ...; the `.json` file next to them is not needed) into the web directory of the new site.
-2. Create `threadsafe-restore-key.php` next to it with the key (at least 8 characters):
+2. Nothing to do for the key: on the first visit the tool makes `threadsafe-restore-key.php` next to itself, with a random key. A key file that you upload yourself (the one the web interface offers, or the line that `--key` prints) is used instead:
    ```php
    <?php return 'the key you chose';
    ```
-   It is a PHP file on purpose: asked for over HTTP it prints nothing, where a text file would be served to whoever asks. **Without this file the tool does nothing at all.**
+   It is a PHP file on purpose: asked for over HTTP it prints nothing, where a text file would be served to whoever asks.
 3. Create an empty database and a database user for it, at your host.
-4. Open `https://new-site.example/threadsafe-restore.php` and follow the wizard (section 3).
+4. Open `https://new-site.example/threadsafe-restore.php`, read the key file by FTP or with the file manager of your host, type the text between the quotes, and follow the wizard (section 3).
 5. At the end press **Delete the tool now**.
 
 If the host runs an older PHP, the tool says so (`This restore tool needs PHP 8.4 or newer; this server runs PHP 7.4.33`) and stops; many hosts let you choose the PHP version in their control panel.

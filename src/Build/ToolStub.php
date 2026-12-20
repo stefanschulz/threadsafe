@@ -61,16 +61,24 @@ final class ToolStub
      */
     private static function source(string $version, array $tool): string
     {
-        // The backup tool lets a request for its agent (`?api=`) through without the key file, but only if the tool was set up for an agent: a plugin
-        // has defined THREADSAFE_WORKSPACE, or a data directory of the tool holds the settings of an agent. A stranger who asks a tool that was never
-        // set up gets the page "No access key yet" as before, and nothing is written (docs/PHASE13.md 9.2).
+        // No tool needs a key file to start: its program makes one with a random secret ({@see \ThreadSafe\Web\AccessKey::create()}).
+        // The backup tool is different once it is set up for an agent (a plugin has defined THREADSAFE_WORKSPACE, or a data directory of the
+        // tool holds the settings of an agent): it has no key file on purpose, so a person's request without one is refused and a request for
+        // the agent (`?api=`) passes. A stranger who asks for the agent of a tool that was never set up is refused too, and nothing is written
+        // (docs/PHASE13.md 9.2).
         // The plugin of a CMS (docs/PHASE13.md 9.12) also loads the tool as a library: it defines THREADSAFE_LIBRARY and requires the file, which
         // unpacks itself as usual, loads its classes and returns to the plugin instead of running the wizard. That is code of the site, not a request,
         // so it needs no key file; a stranger cannot define a constant.
         $agent = $tool['agent'] ?? false;
-        $gate = $agent
-            ? " && !defined('THREADSAFE_LIBRARY') && !(isset(\$_GET['api']) && (defined('THREADSAFE_WORKSPACE') || ((\$threadsafeAgent = glob(\$threadsafeBase . '/{DIRECTORY}/data-*/agent.json')) && count(\$threadsafeAgent) > 0)))"
-            : '';
+        $gate = $agent ? <<<'PHP'
+$threadsafeConfigured = defined('THREADSAFE_WORKSPACE') || (($threadsafeAgent = glob($threadsafeBase . '/{DIRECTORY}/data-*/agent.json')) && count($threadsafeAgent) > 0);
+if (isset($_SERVER['REQUEST_METHOD']) && !is_file($threadsafeBase . '/{KEY}') && !defined('THREADSAFE_LIBRARY') && isset($_GET['api']) !== $threadsafeConfigured) {
+    // nothing happens, and nothing is written: an agent without a key file for a person, a stranger who asks for an agent that is not there
+    $threadsafeNotice = array('403 Forbidden', 'No access key yet', "<p>This {LABEL} does nothing until you give it a key.</p><p>Create a file named <code>{KEY}</code> next to <code>" . htmlspecialchars(basename(__FILE__)) . "</code> with this content (choose your own secret of at least 8 characters):</p><pre><code>&lt;?php return 'a secret you choose';</code></pre><p class='help'>It is a PHP file on purpose: a plain text file would be served to anyone who asks for it. Then reload this page.</p>");
+    break;
+}
+
+PHP : '';
         $library = $agent ? "if (defined('THREADSAFE_LIBRARY')) {\n    return;\n}\n" : '';
         $template = strtr(<<<'STUB'
 <?php
@@ -89,12 +97,7 @@ if (!function_exists('gzinflate')) {
     $threadsafeNotice = array('500 Internal Server Error', 'The PHP extension zlib is missing', "<p>This {LABEL} cannot unpack itself without the PHP extension <code>zlib</code>.</p><p>Ask your host to enable it and load this page again.</p>");
     break;
 }
-if (isset($_SERVER['REQUEST_METHOD']) && !is_file($threadsafeBase . '/{KEY}'){KEYGATE}) {
-    // on the web nothing happens, and nothing is written, until the person has put a key file next to this one
-    $threadsafeNotice = array('403 Forbidden', 'No access key yet', "<p>This {LABEL} does nothing until you give it a key.</p><p>Create a file named <code>{KEY}</code> next to <code>" . htmlspecialchars(basename(__FILE__)) . "</code> with this content (choose your own secret of at least 8 characters):</p><pre><code>&lt;?php return 'a secret you choose';</code></pre><p class='help'>It is a PHP file on purpose: a plain text file would be served to anyone who asks for it. Then reload this page.</p>");
-    break;
-}
-$threadsafeDir = $threadsafeBase . '/{DIRECTORY}';
+{KEYGATE}$threadsafeDir = $threadsafeBase . '/{DIRECTORY}';
 $threadsafeBundle = $threadsafeDir . '/bundle-' . filesize(__FILE__) . '-' . filemtime(__FILE__) . '.php';
 if (!is_file($threadsafeBundle)) {
     if (!is_dir($threadsafeDir) && !@mkdir($threadsafeDir, 0700)) {

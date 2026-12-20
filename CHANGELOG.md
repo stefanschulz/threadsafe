@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Changed
+
+- **The tools make their own key file.** `threadsafe-install.php`, `threadsafe-restore.php` and `threadsafe-backup.php` no longer ask you to create a key file: on the first visit they write one with a random key, and you read it by FTP or with the file manager of the host. The setup of the web interface does the same with `setup-key.php`. A key file of your own is used as before.
+
 ## [1.8.0] - 2026-12-20
 
 **The web interface is easier to read**: *Security* has moved into the *System* page, and the parts of the longer pages are set apart in boxes. Nothing else changes; the connectors need no update. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8.

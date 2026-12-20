@@ -8,8 +8,9 @@ use Closure;
 
 /**
  * The key that lets a person into the wizard (docs/PHASE3.md 3.2): a PHP file `threadsafe-restore-key.php` next to the tool that returns the
- * secret (`<?php return 'a secret you choose';`). Fetched over HTTP such a file executes and prints nothing, where a text file
- * would be served. Nothing works without it.
+ * secret (`<?php return 'a secret';`). Fetched over HTTP such a file executes and prints nothing, where a text file would be
+ * served. Nothing works without it. A tool that finds no such file makes one with a random secret ({@see create()}): only somebody who
+ * can read the files of the host learns it. A file that a person put there is used as it is.
  *
  * Wrong keys are slowed down by a {@see Throttle}: after three attempts within a quarter of an hour the next attempt has to wait
  * (5 s, doubling, up to 5 minutes) and an attempt during the wait is not even compared. Every failure is logged (time and address).
@@ -34,6 +35,40 @@ final class AccessKey
     public function exists(): bool
     {
         return is_file($this->keyFile);
+    }
+
+    /**
+     * Makes the key file with a random secret if there is none. It does nothing if there is one, or if the directory is not writable (then
+     * the caller says how to make the file by hand).
+     *
+     * The file is for its owner only. Where PHP runs as another user than the one who uploaded the program, the person could not read such a
+     * file, so it is then readable like the files that they uploaded themselves.
+     *
+     * @param string $uploaded a file that the person put on the host: its owner is compared with the owner of the new file
+     */
+    public function create(string $uploaded): void
+    {
+        if ($this->exists()) {
+            return;
+        }
+        $handle = @fopen($this->keyFile, 'x'); // never over a file that a parallel request or the person has made meanwhile
+        if ($handle === false) {
+            return;
+        }
+        @chmod($this->keyFile, 0600); // before the secret is in it
+        $secret = implode('-', str_split(bin2hex(random_bytes(10)), 5));
+        $content = "<?php\n// The key of this tool is the text between the quotes. Type it into the page that asks for it.\nreturn '$secret';\n";
+        $written = fwrite($handle, $content);
+        $closed = fclose($handle);
+        if ($written !== strlen($content) || !$closed) {
+            @unlink($this->keyFile);
+
+            return;
+        }
+        clearstatcache(true, $this->keyFile);
+        if (@fileowner($this->keyFile) !== @fileowner($uploaded)) {
+            @chmod($this->keyFile, 0644);
+        }
     }
 
     /**
@@ -73,7 +108,7 @@ final class AccessKey
             return "Too many wrong keys. Wait $wait seconds before trying again.";
         }
         $key = $this->load();
-        if ($key !== null && strlen($key) >= self::MIN_LENGTH && !self::isExample($key) && hash_equals($key, $given)) {
+        if ($key !== null && strlen($key) >= self::MIN_LENGTH && !self::isExample($key) && hash_equals(trim($key), trim($given))) {
             $this->throttle->reset();
 
             return null;

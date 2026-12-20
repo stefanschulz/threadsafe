@@ -73,6 +73,35 @@ final class AccessKeyAndSessionsTest extends TestCase
         self::assertFalse(AccessKey::isExample('correct horse battery'));
     }
 
+    public function testAMissingKeyFileIsMadeWithARandomSecretThatWorks(): void
+    {
+        $file = $this->directory . '/key.php';
+        $key = new AccessKey($file, $this->directory . '/attempts.json', $this->directory . '/access.log');
+
+        ob_start();
+        $key->create(__FILE__);
+        $secret = include $file;
+        self::assertSame('', ob_get_clean(), 'fetched over HTTP the file prints nothing');
+
+        self::assertNull($key->problem());
+        self::assertNull($key->check(" $secret\n", '1.2.3.4'), 'spaces that came along with a copy do no harm');
+        unlink($file);
+        $key->create(__FILE__);
+        self::assertNotSame($secret, include $this->directory . '/key.php', 'every key is its own');
+    }
+
+    public function testAKeyFileThatAPersonPutThereIsKeptAndADirectoryThatCannotBeWrittenIsLeftAlone(): void
+    {
+        $own = "<?php return 'correct horse battery';";
+        file_put_contents($this->directory . '/key.php', $own);
+        (new AccessKey($this->directory . '/key.php', $this->directory . '/a.json', $this->directory . '/a.log'))->create(__FILE__);
+        self::assertSame($own, file_get_contents($this->directory . '/key.php'));
+
+        $nowhere = new AccessKey($this->directory . '/missing/key.php', $this->directory . '/a.json', $this->directory . '/a.log');
+        $nowhere->create(__FILE__);
+        self::assertFalse($nowhere->exists());
+    }
+
     public function testTheKeyFileIsPhpSoItPrintsNothingWhenFetched(): void
     {
         ob_start();

@@ -98,6 +98,7 @@ final class AdminCommand implements Command
         $password = $this->readPassword($input, $output);
         StateDirectory::prepare($data);
         (new AdminStore($data . '/admin.json'))->setPassword(AdminStore::DEFAULT_USER, $password);
+        @unlink($data . '/setup-key.php'); // the setup page is closed for good; the key has no use left
         $config = Config::load($data . '/config.json');
         (new AuditLog($data . '/audit.log', $config->auditMaxBytes()))->record('password.changed', AdminStore::DEFAULT_USER, '', ['source' => 'command line']);
 

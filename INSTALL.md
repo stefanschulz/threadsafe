@@ -29,15 +29,10 @@ If you only want **one backup of a site** and nothing should stay on the server,
 2. **Upload** `threadsafe-install.php` to the **document root** of the site, the directory the web server serves for the address you want
    (often `public_html/` or `htdocs/`). Use an empty directory or one with no `index.php` and no `.htaccess`: the installer writes both and
    never overwrites yours.
-3. **Make the key.** Next to `threadsafe-install.php` create a file `threadsafe-install-key.php` with this content, and a secret of your own choice (at least
-   8 characters):
-
-   ```php
-   <?php return 'a secret you choose';
-   ```
-
-   It is a PHP file on purpose: a plain text file could be fetched by anyone. Without it the installer shows an explanation and does nothing.
-4. **Open** `https://your-site.example/threadsafe-install.php`, enter the key, and follow the pages:
+3. **Open** `https://your-site.example/threadsafe-install.php`. On the first visit the installer makes a file `threadsafe-install-key.php` next to
+   itself, with a random key, and asks for it. **Read the file by FTP or with the file manager of your host** and type the text between the
+   quotes: only someone with access to the files can go on. (If the installer may not write there, it says so and you make the file yourself,
+   as the page shows. A key file that you put there first is used as it is.) Then follow the pages:
    - **Check and place.** The page lists what this host allows and what the release needs. Then you choose where the program goes, from tiles; one is
      marked, and a place that is not possible here is shown with the reason:
      - **Next to the document root** (`../threadsafe`): nothing of the program can be fetched from outside. Recommended; it needs PHP to be
@@ -54,7 +49,7 @@ If you only want **one backup of a site** and nothing should stay on the server,
      them, the page says which to delete by hand. **Do not leave the installer on the server.**
    - **Set up.** The last page leads to the setup page of the interface with the key filled in; choose the password of the administrator and
      log in.
-5. Open **System → General** and look at the installation check. For scheduled backups put the command from **System → Cron** into your
+4. Open **System → General** and look at the installation check. For scheduled backups put the command from **System → Cron** into your
    crontab, or call the address from there.
 
 **If the host does not let you install outside the document root** (no writable directory above it, and `open_basedir` allows nothing else), choose the tile **Below the document root**. The home is then `threadsafe-home/` in the document root, closed by an `.htaccess` (and an empty `index.html`). That works on **Apache with `AllowOverride` set so that `.htaccess` files count** (the usual setting on shared hosting); the installer makes you confirm it. It does **not** work on nginx or IIS, which ignore `.htaccess`: there you must add a rule that denies the directory (`location ^~ /threadsafe-home/ { deny all; }` for nginx), or install elsewhere. The data directory holds the database passwords of your sites and the hash of your password, so **test it**: after the setup open *System → General*, which asks your browser for a file in `data/` at the address where it would be served ("Not reachable" is right), and try `https://your-site.example/threadsafe-home/data/probe.txt` yourself: it must give an error, not the text `threadsafe-data-probe`.
@@ -110,7 +105,7 @@ ThreadSafe never looks for a new version on its own. All of it is in [docs/WEB.m
 | What you see | What to do |
 |---|---|
 | "This installer needs PHP 8.4 or newer" | Switch the PHP version of the site in your host's control panel, or ask the host. |
-| "This installer does nothing until you give it a key" | Create `threadsafe-install-key.php` next to `threadsafe-install.php` (step 3). |
+| "This installer does nothing until you give it a key" | Create `threadsafe-install-key.php` next to `threadsafe-install.php` . |
 | "The secret in threadsafe-install-key.php is the example from the instructions" | You copied the example as it is. Choose a secret of your own (at least 8 characters) and put it into the file; the example is never accepted. |
 | "Too many wrong keys. Wait ..." | Wait the seconds it names; wrong keys are slowed down. |
 | A problem on the check page | The sentence says what to ask the host for (an extension, a writable directory). Press "check again" when it is done. |

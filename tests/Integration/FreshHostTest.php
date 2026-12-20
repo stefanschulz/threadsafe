@@ -188,15 +188,15 @@ final class FreshHostTest extends IntegrationTestCase
 
     // ------------------------------------------------------------------------------------------------- the installer
 
-    public function testWithoutAKeyFileTheInstallerOnlyExplains(): void
+    public function testWithoutAKeyFileTheInstallerMakesOne(): void
     {
         FreshHost::upload(self::$releases . '/0.1.0/threadsafe-install.php', key: false);
 
         $response = (new FreshHost())->get('/threadsafe-install.php');
 
-        self::assertSame(403, $response['status']);
-        self::assertStringContainsString('does nothing until you give it a key', $response['body']);
-        self::assertSame(['threadsafe-install.php'], array_values(array_diff(scandir(FreshHost::WWW . '/html') ?: [], ['.', '..'])), 'nothing was written');
+        self::assertSame(200, $response['status']);
+        self::assertStringContainsString('between the quotes', $response['body']);
+        self::assertFileExists(FreshHost::WWW . '/html/threadsafe-install-key.php');
     }
 
     public function testAWrongKeyIsRefused(): void

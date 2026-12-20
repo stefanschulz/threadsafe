@@ -82,13 +82,7 @@ php bin/threadsafe admin status          # on or off, administrator set, the set
 
 The password has at least 10 characters. It is never an option of the command (the shell history and the process list would keep it).
 
-Or, where you have no shell, **in the browser with a key file**: create a file `setup-key.php` in the data directory with the content
-
-```php
-<?php return 'a secret you choose, at least 8 characters';
-```
-
-and open the interface. It shows a single page, the setup, where you enter that secret and choose the password. The setup then switches the interface on and deletes the key file. (The file is PHP on purpose: a plain text file would be handed out to anyone who asks for it. While the key file exists and no administrator does, the setup is the only thing reachable, so remove the file if you change your mind.)
+Or, where you have no shell, **in the browser**: switch the interface on (the installer has done so) and open it. Without an administrator it makes a file `setup-key.php` with a random key in the data directory and shows a single page, the setup. Read the file by FTP or with the file manager of your host, type the text between the quotes and choose the password. The setup then switches the interface on and deletes the key file. (The file is PHP on purpose: a plain text file would be handed out to anyone who asks for it. A key file of your own is used as it is; it also opens the setup while the interface is off, so remove it if you change your mind.)
 
 `php bin/threadsafe admin disable` switches it off again; the command line is not affected.
 
@@ -267,7 +261,7 @@ and the settings `X-Accel-Redirect` and `/ts-files/`. Try it with a small file f
 The page of a backup has **How to restore it**: the four steps (get the tool and a key, upload them with the parts, open the tool, answer the questions), the parts to upload with their checksums, and what the target needs (PHP 8.4, an empty directory with room for the files, an empty database if the backup has one). Two buttons make the tools:
 
 - **Download threadsafe-restore.php**: the single-file tool, built from this installation (about 230 KB, the same for every backup and every website type; kept in `data/cache/` so that the second request is instant).
-- **Download threadsafe-restore-key.php with a new key** (or *Show a new key instead*): a PHP file that returns a new random key. The key is **not stored** on this server; keep it until the restore is done and delete the file afterwards. Without that file next to it, `threadsafe-restore.php` does nothing.
+- **Download a key file** (or *Show a new key instead*), if you do not want to read the key by FTP: `threadsafe-restore-key.php` with a new random key, to upload next to the tool. The key is **not stored** on this server; keep it until the restore is done and delete the file afterwards. Without a key file the tool makes one itself on the first visit.
 
 For an **encrypted** backup the help says so: the wizard asks, on its first page, for the backup's **secret key** (or the passphrase it was made for), which this server does not have, and the target PHP needs the `sodium` extension. The size of `threadsafe-restore.php` is about 275 KB with the decryption in it.
 
@@ -335,7 +329,7 @@ The four rows from `schedule.timezone` on are for the scheduled backups ([BACKUP
 
 ## Security in short
 
-- Off by default; the setup in the browser needs a key file that only someone with access to the server can create.
+- Off by default; the setup in the browser needs the key from a file that only someone with access to the files of the server can read.
 - **Passkeys** ([Passkeys](#passkeys)): a login with a fingerprint, a face or a screen lock that cannot be handed to a fake page; bound to the host name, the file holds public keys only, a failed answer is audited and slows nothing down, and the password login stays the way back.
 - **An optional second factor** (a code from an authenticator app, [Security](#security)): the password alone then opens nothing, a code works once, the codes have their own throttle, recovery codes work once and are kept as hashes, and a damaged file of the factor refuses the login.
 - Passwords only as hashes; slowed-down guessing; a new session at every login; cookies are `HttpOnly` and `SameSite=Strict` (and `Secure` over https); sessions end after idle and absolute times.

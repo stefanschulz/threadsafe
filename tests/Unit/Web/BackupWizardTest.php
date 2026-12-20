@@ -110,14 +110,27 @@ final class BackupWizardTest extends TestCase
 
     // ------------------------------------------------------------------------------------------------- the key
 
-    public function testWithoutAKeyFileItOnlyExplainsAndWritesNothing(): void
+    public function testWithoutAKeyFileTheToolMakesOneAndAsksForIt(): void
     {
+        $response = $this->client()->get();
+
+        self::assertSame(200, $response->status);
+        self::assertStringContainsString('between the quotes', $response->body);
+        $key = include $this->web . '/threadsafe-backup-key.php';
+        self::assertMatchesRegularExpression('/^[0-9a-f]{5}(-[0-9a-f]{5}){3}$/', $key);
+        self::assertStringNotContainsString($key, $response->body, 'only somebody who reads the files learns it');
+    }
+
+    public function testAToolThatIsSetUpForAnAgentIsGivenNoKey(): void
+    {
+        mkdir($this->web . '/.threadsafe-backup/data-0123456789abcdef0123456789abcdef', 0700, true);
+        file_put_contents($this->web . '/.threadsafe-backup/data-0123456789abcdef0123456789abcdef/agent.json', '{}');
+
         $response = $this->client()->get();
 
         self::assertSame(403, $response->status);
         self::assertStringContainsString('does nothing until you give it a key', $response->body);
-        self::assertStringContainsString('threadsafe-backup-key.php', $response->body);
-        self::assertDirectoryDoesNotExist($this->web . '/.threadsafe-backup');
+        self::assertFileDoesNotExist($this->web . '/threadsafe-backup-key.php');
     }
 
     public function testAnErrorBeforeTheLoginGivesAStrangerNeitherTheMessageNorAPath(): void

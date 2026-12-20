@@ -26,7 +26,7 @@ use ThreadSafe\Web\Throttle;
  *
  *   - **off** (the default; or on without an administrator and without a setup key): every address is "not found" and nothing is
  *     written. An unpacked archive on a web server must not offer a login.
- *   - **setup** (no administrator, and the person has put `setup-key.php` into the data directory): the setup page and nothing else.
+ *   - **setup** (no administrator, and there is `setup-key.php` in the data directory): the setup page and nothing else.
  *   - **on** (an administrator exists and `web.enabled` is true): the login and the pages behind it. With `web.enabled` true and
  *     no administrator and no setup key, a page says how to set a password.
  */
@@ -92,6 +92,10 @@ final class Kernel
 
         $auth = new AuthController($services);
         if (!$services->admin->exists()) {
+            if ($services->config->enabled()) {
+                StateDirectory::prepare($this->data);
+                $auth->makeSetupKey();
+            }
             if (is_file($services->setupKeyFile())) {
                 StateDirectory::prepare($this->data);
                 $router = new Router();

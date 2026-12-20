@@ -95,6 +95,7 @@ final class Wizard
 
     private function route(Request $request): Response
     {
+        $this->key->create($this->script);
         if (!$this->key->exists()) {
             return $this->page('No access key', '<p>This installer does nothing until you give it a key.</p><p>Create a file named <code>' . self::KEY_FILE . '</code> next to <code>' . Html::e(basename($this->script)) . '</code> with this content (choose your own secret of at least ' . AccessKey::MIN_LENGTH . ' characters):</p><pre><code>&lt;?php return \'a secret you choose\';</code></pre><p class="help">It is a PHP file on purpose: a plain text file would be served to anyone who asks for it. Then reload this page.</p>', 403);
         }
@@ -137,7 +138,7 @@ final class Wizard
             : '';
 
         return $this->page('Access key', ($error !== '' ? '<p class="fail">' . Html::e($error) . '</p>' : '')
-            . '<form method="post"><input type="hidden" name="action" value="login"><label for="key">Key from <code>' . self::KEY_FILE . '</code></label><input id="key" type="password" name="key" autocomplete="off" autofocus>' . $warning . '<button>Continue</button></form>', $error !== '' ? 403 : 200);
+            . '<form method="post"><input type="hidden" name="action" value="login"><label for="key">Key from <code>' . self::KEY_FILE . '</code></label><input id="key" type="password" name="key" autocomplete="off" autofocus><p class="help">The key is in the file <code>' . self::KEY_FILE . '</code> next to <code>' . Html::e(basename($this->script)) . '</code>, between the quotes. Read it by FTP or with the file manager of the host: only someone with access to the files can go on.</p>' . $warning . '<button>Continue</button></form>', $error !== '' ? 403 : 200);
     }
 
     private function login(Request $request): Response

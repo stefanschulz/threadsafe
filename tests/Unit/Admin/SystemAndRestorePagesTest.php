@@ -412,7 +412,7 @@ final class SystemAndRestorePagesTest extends TestCase
         self::assertSame(200, $page->status);
         self::assertStringContainsString('Restoring <strong>' . $name->base() . '</strong>', $page->body);
         self::assertStringContainsString('Download threadsafe-restore.php', $page->body);
-        self::assertStringContainsString('Download threadsafe-restore-key.php with a new key', $page->body);
+        self::assertStringContainsString('Download a key file', $page->body);
         self::assertStringContainsString('all 2 parts of the backup', $page->body);
         self::assertStringContainsString($name->base() . '-p02.zip', $page->body);
         self::assertStringContainsString('An <strong>empty directory</strong>', $page->body);
