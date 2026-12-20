@@ -50,9 +50,9 @@ final class ApiClientController
                 . View::form($context, '/system/api/remove', '<input type="hidden" name="name" value="' . Html::e($client->name) . '"><button type="submit" class="secondary">Remove ' . Html::e($client->name) . '</button>', 'inline')
                 . '</td></tr>';
         }
-        $html .= $rows === ''
+        $html .= View::block($rows === ''
             ? '<p>There is no client.</p>'
-            : '<div class="scroll"><table><thead><tr><th>Client</th><th>Profiles</th><th>Fingerprint</th><th>Made</th><th>Actions</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+            : '<div class="scroll"><table><thead><tr><th>Client</th><th>Profiles</th><th>Fingerprint</th><th>Made</th><th>Actions</th></tr></thead><tbody>' . $rows . '</tbody></table></div>');
 
         if ($profiles === []) {
             return $html . '<p>A client needs a site profile; there is none yet.</p>';
@@ -61,11 +61,11 @@ final class ApiClientController
         $request = $context->request;
         $address = ($request->https ? 'https' : 'http') . '://' . ($request->header('host') ?? 'YOUR-HOST') . $context->urls->base . '/' . ($context->urls->pretty ? '' : 'index.php/');
 
-        return $html . '<h3>New client</h3>' . View::form($context, '/system/api/add',
+        return $html . View::block('<h3>New client</h3>' . View::form($context, '/system/api/add',
             View::field('name', 'Name', 'text', '', ['required' => 'required', 'maxlength' => '40', 'pattern' => '[a-z0-9][a-z0-9_-]*'], 'a-z, 0-9, - and _')
             . '<fieldset><legend>Profiles it may ask about</legend>' . $boxes . '</fieldset>'
             . View::field('url', 'Address of this web interface, as the client reaches it', 'url', $address, ['required' => 'required'])
-            . '<button type="submit">Make the client</button>');
+            . '<button type="submit">Make the client</button>'));
     }
 
     /**

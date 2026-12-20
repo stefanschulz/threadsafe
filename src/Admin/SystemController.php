@@ -24,7 +24,7 @@ use ThreadSafe\Web\Response;
 final class SystemController
 {
     /** The sections of the page: id => name. The first is the one that opens without `?tab=`. */
-    private const array TABS = ['general' => 'General', 'cron' => 'Cron', 'settings' => 'Settings', 'update' => 'Update', 'api' => 'API', 'activity' => 'Activity'];
+    private const array TABS = ['general' => 'General', 'cron' => 'Cron', 'settings' => 'Settings', 'security' => 'Security', 'update' => 'Update', 'api' => 'API', 'activity' => 'Activity'];
 
     private readonly UpdateController $update;
 
@@ -124,6 +124,10 @@ final class SystemController
     private function page(Context $context, array $errors, ?array $values, int $status = 200, ?string $tab = null): Response
     {
         $tab ??= Tabs::current($context, self::TABS);
+        // the page of the login is a section like the others, but keeps the address it always had
+        if ($tab === 'security') {
+            return Response::redirect($context->urls->to('/security'));
+        }
         $content = match ($tab) {
             'cron' => '<h2>Cron</h2>' . $this->cron($context),
             'settings' => '<h2>Settings</h2>' . $this->settings($context, $errors, $values),
@@ -133,7 +137,13 @@ final class SystemController
             default => $this->general($context),
         };
 
-        return View::page($context, 'System', Tabs::render($context, '/system', self::TABS, $tab, 'Sections of the System page') . $content, '/system', $status);
+        return View::page($context, 'System', self::tabs($context, $tab) . $content, '/system', $status);
+    }
+
+    /** The sections of the System page, with the one that is shown marked. */
+    public static function tabs(Context $context, string $current): string
+    {
+        return Tabs::render($context, '/system', self::TABS, $current, 'Sections of the System page', ['security' => '/security']);
     }
 
     /** The general section: the installation check, how the trigger is doing, and whether the data directory can be fetched. */
@@ -145,9 +155,9 @@ final class SystemController
         $scriptDirectory = dirname((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''));
         $storages = $checks->writeStorageProbes($checks->storagesBelow($scriptDirectory));
 
-        return '<h2>Installation check</h2>' . View::checks($checks->run($request->https, $request->isLocal()))
-            . '<h2>Trigger</h2>' . $this->trigger()
-            . '<h2>Can the data directory and the backups be fetched from outside?</h2>' . $this->probe($context, $probeWritten, $storages, $scriptDirectory);
+        return View::block('<h2>Installation check</h2>' . View::checks($checks->run($request->https, $request->isLocal())))
+            . View::block('<h2>Trigger</h2>' . $this->trigger())
+            . View::block('<h2>Can the data directory and the backups be fetched from outside?</h2>' . $this->probe($context, $probeWritten, $storages, $scriptDirectory));
     }
 
     /**
@@ -210,8 +220,8 @@ final class SystemController
         $html = '<p class="hint">Scheduled backups happen only when something calls the trigger: a cron job that runs <code>threadsafe cron</code>, or one that fetches the address below. Either is enough; one call a day is enough for a daily schedule.</p>';
 
         $secret = (new CronSecret($services->data . '/cron-secret'))->get();
-        $html .= '<h3>The command</h3>' . self::copyable('cron-command', TriggerHelp::commandLine()) . '<p class="hint">The line for a crontab. The command ends at once if another trigger is working, and ends with an error code when a backup failed.</p>';
-        $html .= '<h3>The address</h3>';
+        $html .= '<section class="block"><h3>The command</h3>' . self::copyable('cron-command', TriggerHelp::commandLine()) . '<p class="hint">The line for a crontab. The command ends at once if another trigger is working, and ends with an error code when a backup failed.</p>';
+        $html .= '</section><section class="block"><h3>The address</h3>';
         if ($secret === null) {
             $html .= '<p>There is no secret, so there is no address. Make one if the cron of the host can only fetch an address.</p>'
                 . View::form($context, '/system/cron-secret', '<input type="hidden" name="action" value="make"><button type="submit">Make the secret</button>', 'inline');
@@ -224,7 +234,7 @@ final class SystemController
                 . View::form($context, '/system/cron-secret', '<input type="hidden" name="action" value="remove"><button type="submit">Remove the secret</button>', 'inline');
         }
 
-        return $html;
+        return $html . '</section>';
     }
 
     /**
@@ -320,20 +330,28 @@ final class SystemController
         foreach ($errors as $error) {
             $inner .= '<p class="flash error" role="alert">' . Html::e($error) . '</p>';
         }
-        $inner .= View::field('idle', 'Log out after this many idle minutes', 'text', $values['idle'], ['inputmode' => 'numeric'], '5 to 1440. A session also ends after 12 hours.')
+        $inner .= '<fieldset class="block"><legend>Login</legend>'
+            . View::field('idle', 'Log out after this many idle minutes', 'text', $values['idle'], ['inputmode' => 'numeric'], '5 to 1440. A session also ends after 12 hours.')
+            . View::checkbox('require_2fa', 'Require the second factor for every login', $values['require_2fa'] === '1', 'A login without a second factor then reaches only the Security page, where it can be set up (an authenticator app or a passkey), until one is on. A login with a passkey counts as two factors.')
+            . View::field('passkey_origin', 'Address for passkeys (only behind a proxy that ends https)', 'text', $values['passkey_origin'], ['spellcheck' => 'false', 'placeholder' => 'https://admin.example.com'], 'Empty: taken from the page itself. Set it when the page cannot see that the browser used https; a passkey is bound to this host name, so do not change it once passkeys exist.')
+            . '</fieldset>';
+        $inner .= '<fieldset class="block"><legend>Backups and downloads</legend>'
             . View::field('days', 'Warn when there is no successful backup for this many days', 'text', $values['days'], ['inputmode' => 'numeric'])
             . View::field('warn_mb', 'Warn about downloads above (MB)', 'text', $values['warn_mb'], ['inputmode' => 'decimal'], 'The download page then recommends fetching the files from the server.')
             . View::select('accel', 'Let the web server send downloads', ['none' => 'No, PHP sends them', 'sendfile' => 'X-Sendfile (Apache mod_xsendfile)', 'nginx' => 'X-Accel-Redirect (nginx)'], $values['accel'], 'Only if the web server is set up for it; test with a small file.')
             . View::field('prefix', 'Internal location for X-Accel-Redirect', 'text', $values['prefix'], ['spellcheck' => 'false', 'placeholder' => '/ts-files/'], 'nginx: location /ts-files/ { internal; alias /; }')
-            . View::field('audit_mb', 'Rotate the audit log at this size (MB)', 'text', $values['audit_mb'], ['inputmode' => 'decimal'])
+            . '</fieldset>';
+        $inner .= '<fieldset class="block"><legend>Schedules and trigger</legend>'
             . View::field('tz', 'Time zone of the schedules', 'text', $values['tz'], ['spellcheck' => 'false', 'placeholder' => date_default_timezone_get()], 'For example Europe/Berlin. Empty: the time zone of PHP (' . date_default_timezone_get() . ').')
             . View::field('grace', 'How late a scheduled backup may still be made up (minutes)', 'text', $values['grace'], ['inputmode' => 'numeric'], '1 to 10080. A scheduled time older than this is given up.')
             . View::field('interval', 'The trigger is meant to come every (minutes)', 'text', $values['interval'], ['inputmode' => 'numeric'], '1 to 1440; 1440 for a cron job that runs once a day. The warning on the dashboard comes when it stays away twice as long.')
             . View::select('cron_mode', 'How the trigger address works', ['auto' => 'Automatic (a worker process where the host allows it, otherwise one tick per call)', 'worker' => 'Start a worker process (the backup runs outside the request)', 'ticks' => 'One tick of work per call'], $values['cron_mode'], 'Only the address is affected; the command line trigger always works in one process.')
-            . View::checkbox('require_2fa', 'Require the second factor for every login', $values['require_2fa'] === '1', 'A login without a second factor then reaches only the Security page, where it can be set up (an authenticator app or a passkey), until one is on. A login with a passkey counts as two factors.')
-            . View::field('passkey_origin', 'Address for passkeys (only behind a proxy that ends https)', 'text', $values['passkey_origin'], ['spellcheck' => 'false', 'placeholder' => 'https://admin.example.com'], 'Empty: taken from the page itself. Set it when the page cannot see that the browser used https; a passkey is bound to this host name, so do not change it once passkeys exist.')
+            . '</fieldset>';
+        $inner .= '<fieldset class="block"><legend>Addresses and audit log</legend>'
             . View::checkbox('pretty', 'Use plain addresses (/profiles/shop)', $values['pretty'] === '1', 'Needs the rewrite rule of public/.htaccess (or the equivalent for nginx). If pages stop working after changing this, set "web.prettyUrls" to false in data/config.json.')
-            . '<button type="submit">Save the settings</button>';
+            . View::field('audit_mb', 'Rotate the audit log at this size (MB)', 'text', $values['audit_mb'], ['inputmode' => 'decimal'])
+            . '</fieldset>';
+        $inner .= '<button type="submit">Save the settings</button>';
 
         return View::form($context, '/system/settings', $inner, 'wide');
     }

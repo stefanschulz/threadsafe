@@ -88,7 +88,9 @@ final class PasskeyRequirementTest extends TestCase
 
         self::assertSame(303, $answer->status);
         self::assertSame('/security', $answer->header('Location'));
-        self::assertSame(200, $this->browser->get('/security')->status);
+        $page = $this->browser->get('/security');
+        self::assertSame(200, $page->status);
+        self::assertStringNotContainsString('class="tabs"', $page->body, 'the other sections of the System page are closed');
     }
 
     public function testAPasskeyMadeInThisSessionIsTheSecondFactorThatTheRequirementAsksFor(): void

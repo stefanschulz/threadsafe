@@ -88,27 +88,27 @@ final class UpdateController
             $html .= '<p class="flash warning">' . Html::e($busy) . ' An update waits until nothing runs.</p>';
         }
 
-        $html .= '<h3>Update from a package</h3><p>Download <code>threadsafe-X.Y.Z.zip</code> and note its SHA-256 from the release page (<code>SHA256SUMS</code>). ThreadSafe makes no request to find a new version, and installs nothing unless the checksum you give is the one of the file. It changes nothing before the package is checked, and goes back by itself if the new version does not start.</p>'
+        $html .= '<section class="block"><h3>Update from a package</h3><p>Download <code>threadsafe-X.Y.Z.zip</code> and note its SHA-256 from the release page (<code>SHA256SUMS</code>). ThreadSafe makes no request to find a new version, and installs nothing unless the checksum you give is the one of the file. It changes nothing before the package is checked, and goes back by itself if the new version does not start.</p>'
             . '<form method="post" enctype="multipart/form-data" action="' . Html::e($context->urls->to('/system/update/upload')) . '"><input type="hidden" name="' . Csrf::FIELD . '" value="' . Html::e($context->csrf()) . '">'
             . '<input type="hidden" name="MAX_FILE_SIZE" value="' . self::UPLOAD_LIMIT . '">'
             . View::field('package', 'Package (threadsafe-X.Y.Z.zip)', 'file', '', ['required' => 'required', 'accept' => '.zip'])
             . View::field('sha256', 'SHA-256 of the package', 'text', '', ['required' => 'required', 'autocomplete' => 'off', 'spellcheck' => 'false', 'pattern' => '[0-9A-Fa-f]{64}'], 'The 64 characters from the release page.')
             . $this->options()
-            . '<button type="submit">Upload and check</button></form>';
+            . '<button type="submit">Upload and check</button></form></section>';
 
         $waiting = glob($this->updates() . '/*.zip') ?: [];
         if ($waiting !== []) {
-            $html .= '<h3>A package that is on the server already</h3><p>For a package larger than the upload limit of the host, or put there by FTP: <code>' . Html::e($this->updates()) . '</code>.</p>'
+            $html .= '<section class="block"><h3>A package that is on the server already</h3><p>For a package larger than the upload limit of the host, or put there by FTP: <code>' . Html::e($this->updates()) . '</code>.</p>'
                 . View::form($context, '/system/update/start', View::select('file', 'File', array_combine(array_map('basename', $waiting), array_map(static fn (string $p): string => basename($p) . ' (' . SpaceCheck::format((int) filesize($p)) . ')', $waiting)), basename($waiting[0]))
                     . View::field('sha256', 'SHA-256 of the package', 'text', '', ['required' => 'required', 'autocomplete' => 'off', 'spellcheck' => 'false'])
-                    . $this->options() . '<button type="submit">Check and update</button>');
+                    . $this->options() . '<button type="submit">Check and update</button>') . '</section>';
         } else {
             $html .= '<p class="hint">A package larger than the upload limit of this host (' . Html::e((string) ini_get('upload_max_filesize')) . ') can be put into <code>' . Html::e($this->updates()) . '</code> by FTP; it is then offered here.</p>';
         }
         if ($pointer !== null && $pointer['previous'] !== null && Releases::usable($home, $pointer['previous'])) {
-            $html .= '<h3>Go back</h3><p>Makes version ' . Html::e($pointer['previous']) . ' the active one again. The data stays as it is.</p>'
+            $html .= '<section class="block"><h3>Go back</h3><p>Makes version ' . Html::e($pointer['previous']) . ' the active one again. The data stays as it is.</p>'
                 . ($this->services->twoFactor->fileExists() ? '<p class="flash warning">The second factor is on. A version from before it knows nothing of the file <code>two-factor.json</code>: after going back, the login asks for the password only. The file stays, so the second factor is on again as soon as a version that knows it is active.</p>' : '')
-                . View::form($context, '/system/update/rollback', '<button type="submit" class="danger">Go back to ' . Html::e($pointer['previous']) . '</button>', 'inline');
+                . View::form($context, '/system/update/rollback', '<button type="submit" class="danger">Go back to ' . Html::e($pointer['previous']) . '</button>', 'inline') . '</section>';
         }
 
         return $html;

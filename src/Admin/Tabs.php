@@ -30,13 +30,14 @@ final class Tabs
      * @param array<string, string> $tabs    id => name
      * @param string                $current the id of the section that is shown
      * @param string                $label   the name of the navigation for assistive technology
+     * @param array<string, string> $routes  id => route, for a section that has an address of its own instead of `?tab=`
      */
-    public static function render(Context $context, string $route, array $tabs, string $current, string $label): string
+    public static function render(Context $context, string $route, array $tabs, string $current, string $label, array $routes = []): string
     {
         $first = (string) array_key_first($tabs);
         $links = '';
         foreach ($tabs as $id => $name) {
-            $links .= '<a href="' . Html::e($context->urls->to($route, $id === $first ? [] : ['tab' => $id])) . '"' . ($id === $current ? ' aria-current="page"' : '') . '>' . Html::e($name) . '</a>';
+            $links .= '<a href="' . Html::e(isset($routes[$id]) ? $context->urls->to($routes[$id]) : $context->urls->to($route, $id === $first ? [] : ['tab' => $id])) . '"' . ($id === $current ? ' aria-current="page"' : '') . '>' . Html::e($name) . '</a>';
         }
 
         return '<nav class="tabs" aria-label="' . Html::e($label) . '">' . $links . '</nav>';

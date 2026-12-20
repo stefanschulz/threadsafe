@@ -374,18 +374,32 @@ final class SecurityController
             $enrolled = $on ? $this->services->twoFactor->enrolled($user) : null;
             $left = $on ? $this->services->twoFactor->recoveryLeft($user) : 0;
         } catch (TwoFactorException $e) {
-            return View::page($context, 'Security', '<p class="flash error" role="alert">' . Html::e($e->getMessage()) . ' The login is refused until it is repaired.</p>' . $this->wayBack(), '/security', 500);
+            return $this->view($context, 'Security', '<p class="flash error" role="alert">' . Html::e($e->getMessage()) . ' The login is refused until it is repaired.</p>' . View::block($this->wayBack()), 500);
         }
 
         if ($on) {
-            $body = $heading . $this->statusBody($context, (string) $enrolled, $left) . $this->passkeySection($context);
+            $body = $this->statusBody($context, (string) $enrolled, $left) . View::block($this->passkeySection($context));
         } elseif (($setup = $this->setup($context)) !== null) {
-            $body = $heading . $this->setupBody($context, $setup['secret']);
+            $body = View::block($this->setupBody($context, $setup['secret']));
         } else {
-            $body = $heading . $this->offBody($context) . $this->passkeySection($context);
+            $body = View::block($this->offBody($context)) . View::block($this->passkeySection($context));
         }
 
-        return View::page($context, 'Security', $body, '/security', $status);
+        return $this->view($context, 'Security', $heading . $body, $status);
+    }
+
+    /**
+     * The page as a section of the System page. A session that the requirement of a second factor holds back gets it alone: the other sections are
+     * closed to it.
+     */
+    private function view(Context $context, string $title, string $body, int $status = 200): Response
+    {
+        if (SecondFactorRule::of($this->services, $context) !== SecondFactorRule::MET) {
+            return View::page($context, $title, $body, '/security', $status);
+        }
+        $head = $title === 'Security' ? 'System' : $title;
+
+        return View::page($context, $head, SystemController::tabs($context, 'security') . $body, '/system', $status);
     }
 
     private function passkeyNeededBody(Context $context): string
@@ -400,7 +414,7 @@ final class SecurityController
 
     private function offBody(Context $context): string
     {
-        return '<p>The login asks for a password only. A <strong>second factor</strong> adds a code from an authenticator app on your phone (Aegis, 2FAS, FreeOTP, Google Authenticator, Microsoft Authenticator, a password manager): a stolen or guessed password is then not enough.</p>'
+        return '<h2>Authenticator app</h2><p>The login asks for a password only. A <strong>second factor</strong> adds a code from an authenticator app on your phone (Aegis, 2FAS, FreeOTP, Google Authenticator, Microsoft Authenticator, a password manager): a stolen or guessed password is then not enough.</p>'
             . '<p>Three steps: enter your password, add the key to the app, enter one code. You get ten <strong>recovery codes</strong> for the day the phone is gone.</p>'
             . View::form($context, '/security/start', View::field('password', 'Your password', 'password', '', ['autocomplete' => 'current-password', 'required' => 'required'], 'Asked again here on purpose: a stranger at an open session cannot switch the factor on.')
                 . '<button type="submit">Set up the second factor</button>')
@@ -433,13 +447,13 @@ final class SecurityController
     {
         $lowWarning = $left <= 3 ? '<p class="flash warning">Only ' . $left . ' recovery ' . ($left === 1 ? 'code is' : 'codes are') . ' left. Make new ones below.</p>' : '';
 
-        return '<p>The second factor is <strong>on</strong>' . ($enrolled !== '' ? ' since ' . Html::e($enrolled) : '') . '. The login asks for a code from the app after the password.</p>'
+        return '<section class="block"><h2>Authenticator app</h2><p>The second factor is <strong>on</strong>' . ($enrolled !== '' ? ' since ' . Html::e($enrolled) : '') . '. The login asks for a code from the app after the password.</p>'
             . '<p>Recovery codes left: <strong>' . $left . '</strong>.</p>' . $lowWarning
-            . '<h2>New recovery codes</h2><p>Replaces all ten. The new ones are shown once.</p>'
+            . '</section><section class="block"><h2>New recovery codes</h2><p>Replaces all ten. The new ones are shown once.</p>'
             . View::form($context, '/security/recovery', $this->passwordAndCode("new_") . '<button type="submit">Make new recovery codes</button>')
-            . '<h2>Switch it off</h2><p>The login asks for the password only again. Every other login of this interface ends.</p>'
+            . '</section><section class="block"><h2>Switch it off</h2><p>The login asks for the password only again. Every other login of this interface ends.</p>'
             . View::form($context, '/security/disable', $this->passwordAndCode("off_") . '<button type="submit" class="danger">Switch the second factor off</button>')
-            . $this->wayBack();
+            . '</section>' . View::block($this->wayBack());
     }
 
     private function passwordAndCode(string $prefix): string
@@ -475,7 +489,7 @@ final class SecurityController
             . '</div>'
             . '<p><a class="button" href="' . Html::e($context->urls->to('/security')) . '">Done, I have stored them</a></p>';
 
-        return View::page($context, $title, $body, '/security');
+        return $this->view($context, $title, $body);
     }
 
     // ------------------------------------------------------------------------------------------------- the checks

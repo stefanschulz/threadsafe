@@ -77,16 +77,18 @@ final class SecurityPageTest extends TestCase
         return array_values(array_filter(explode("\n", trim($m[1]))));
     }
 
-    public function testTheMenuHasTheEntryAndTheOffPageAsksForThePassword(): void
+    public function testTheSecurityPageIsASectionOfTheSystemPageAndTheOffPageAsksForThePassword(): void
     {
         $page = $this->browser->get('/security');
 
         self::assertSame(200, $page->status);
-        self::assertStringContainsString('<a href="/security" title="Security" aria-current="page">', $page->body);
+        self::assertStringContainsString('<a href="/security" aria-current="page">Security</a>', $page->body);
+        self::assertStringContainsString('<a href="/system" title="System" aria-current="page">', $page->body);
         self::assertStringContainsString('Set up the second factor', $page->body);
         self::assertStringContainsString('name="password"', $page->body);
         self::assertStringNotContainsString('totp-key', $page->body, 'no secret before the password was given');
-        self::assertStringContainsString('<a href="/security" title="Security">', $this->browser->get('/')->body);
+        self::assertStringNotContainsString('href="/security"', $this->browser->get('/')->body, 'no entry of its own in the menu');
+        self::assertSame('/security', $this->browser->get('/system?tab=security')->header('Location'));
     }
 
     public function testAWrongPasswordMakesNoSecretAndCountsInTheThrottleOfTheLogin(): void

@@ -396,6 +396,12 @@ article.card { display: flex; flex-direction: column; }
 .tabs a { margin-bottom: -1px; padding: 0.6rem 1.1rem; color: var(--text-soft); font: 500 0.78rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--text); border-bottom-color: var(--border-strong); }
 .tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(--brass); }
+
+/* the parts of a section, set apart */
+.block { margin: 0 0 1.25rem; padding: 0.25rem 1.25rem 1.25rem; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+.block > h2:first-child, .block > h3:first-child { margin-top: 1rem; }
+fieldset.block { padding-top: 0.75rem; min-inline-size: 0; }
+fieldset.block > legend { padding: 0 0.4rem; font-weight: 600; }
 /* the form of a profile: a card for each theme; the ones that are not needed at once are folded and say in their line what they are set to */
 .form-section { margin: 0 0 1rem; padding: 0.25rem 1.25rem 0.5rem; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); }
 .form-section h2 { margin: 0.9rem 0 0.25rem; font-size: 1.05rem; }

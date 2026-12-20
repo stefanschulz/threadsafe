@@ -106,7 +106,7 @@ Wrong passwords are slowed down: after three, the next try has to wait 5 seconds
 
 ### The menu and the colour scheme
 
-The menu is on the left: **Dashboard**, **Schedule**, **Security**, **System**, each with an icon and a name; at the top the logo of ThreadSafe, at the bottom the colour scheme and **Log out**. The arrow at the top **folds the menu to the icons** (the names are then in the tooltips and stay available to screen readers); on a narrow screen the menu is always folded. The **switch at the bottom has three positions: Auto** (the scheme of your system or browser, the default), **Light** and **Dark**. Both choices are kept in two cookies of this page (`threadsafe_nav`, `threadsafe_theme`; they hold one word each, are sent to no one else and have no other use), so the next page is drawn right from the start. The switch and the arrow need script; without script the menu is open and the scheme is the system's. Before the login the page has the mark and the switch in a bar on top. The look is described in [DESIGN.md](DESIGN.md).
+The menu is on the left: **Dashboard**, **Schedule**, **System**, each with an icon and a name; at the top the logo of ThreadSafe, at the bottom the colour scheme and **Log out**. The arrow at the top **folds the menu to the icons** (the names are then in the tooltips and stay available to screen readers); on a narrow screen the menu is always folded. The **switch at the bottom has three positions: Auto** (the scheme of your system or browser, the default), **Light** and **Dark**. Both choices are kept in two cookies of this page (`threadsafe_nav`, `threadsafe_theme`; they hold one word each, are sent to no one else and have no other use), so the next page is drawn right from the start. The switch and the arrow need script; without script the menu is open and the scheme is the system's. Before the login the page has the mark and the switch in a bar on top. The look is described in [DESIGN.md](DESIGN.md).
 
 ### Dashboard
 
@@ -165,7 +165,7 @@ The **version under the name** at the top of the menu (it is hidden with the lab
 
 ### Security
 
-**Security** in the menu is where the **second factor** of the login is switched on and off. It is a code of six digits from an authenticator app (Aegis, 2FAS, FreeOTP, Google Authenticator, Microsoft Authenticator, a password manager: the standard TOTP of RFC 6238, 30 seconds), asked for after the password. Why: a backup holds the files and the database of a site, and the profiles hold database passwords ([Security in short](#security-in-short)); a stolen, reused or guessed password should not be enough.
+**Security**, a section of the **System** page (its address is `/security`), is where the **second factor** of the login is switched on and off. It is a code of six digits from an authenticator app (Aegis, 2FAS, FreeOTP, Google Authenticator, Microsoft Authenticator, a password manager: the standard TOTP of RFC 6238, 30 seconds), asked for after the password. Why: a backup holds the files and the database of a site, and the profiles hold database passwords ([Security in short](#security-in-short)); a stolen, reused or guessed password should not be enough.
 
 **Switching on** takes three steps, each on this page:
 
@@ -275,7 +275,7 @@ What `threadsafe-restore.php` then does, what it checks and refuses, and how to 
 
 ### The System page
 
-The page has six **sections**, side by side under the title; one is shown at a time. They are links (`/system`, `/system?tab=cron`, `/system?tab=settings`, `/system?tab=update`, `/system?tab=api`, `/system?tab=activity`), so the choice is in the address and works without script.
+The page has seven **sections**, side by side under the title; one is shown at a time. They are links (`/system`, `/system?tab=cron`, `/system?tab=settings`, `/security`, `/system?tab=update`, `/system?tab=api`, `/system?tab=activity`), so the choice is in the address and works without script. The parts of a section are set apart in boxes. The section *Security* is about the login and is described under [Security](#security).
 
 **General** - what is known about the installation:
 

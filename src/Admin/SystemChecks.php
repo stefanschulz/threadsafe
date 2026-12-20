@@ -59,7 +59,7 @@ final class SystemChecks
                 return Check::ok('Second factor', 'The login asks for a code from an authenticator app after the password.');
             }
         } catch (TwoFactorException $e) {
-            return Check::failure('Second factor', $e->getMessage() . ' The login is refused until it is repaired (Security page).');
+            return Check::failure('Second factor', $e->getMessage() . ' The login is refused until it is repaired (System > Security).');
         }
         try {
             $passkeys = $this->services->passkeys->count();
@@ -67,13 +67,13 @@ final class SystemChecks
             $passkeys = 0; // the row of the passkeys says what is wrong
         }
         if ($passkeys > 0 && $this->services->config->requireTwoFactor()) {
-            return Check::ok('Second factor', 'Required for every login: a passkey logs in with two factors, and a password alone reaches only the Security page.');
+            return Check::ok('Second factor', 'Required for every login: a passkey logs in with two factors, and a password alone reaches only the Security tab of the System page.');
         }
         if ($passkeys > 0) {
-            return Check::warning('Second factor', 'A login with a passkey has two factors, but the password alone still logs in. Set up an authenticator app under Security, or switch on "Require the second factor for every login" under System.');
+            return Check::warning('Second factor', 'A login with a passkey has two factors, but the password alone still logs in. Set up an authenticator app under System > Security, or switch on "Require the second factor for every login" under System.');
         }
 
-        return Check::warning('Second factor', 'The login has only a password. Set up a second factor under Security: a code from an app on your phone, or a passkey, then belongs to it.');
+        return Check::warning('Second factor', 'The login has only a password. Set up a second factor under System > Security: a code from an app on your phone, or a passkey, then belongs to it.');
     }
 
     /** The passkeys: how many, where they are bound, and why they cannot be used here if that is so. A file that cannot be read never blocks the password. */
@@ -93,7 +93,7 @@ final class SystemChecks
         $missing = array_diff([CoseKey::ES256, CoseKey::EDDSA, CoseKey::RS256], $algorithms);
         $note = $missing === [] ? '' : ' (the extension for ' . (in_array(CoseKey::EDDSA, $missing, true) ? 'sodium' : 'openssl') . ' is missing: keys of that kind cannot be used)';
         if ($count === 0) {
-            return Check::info('Passkeys', 'None registered. A passkey logs in with a fingerprint, face or screen lock; it is added under Security' . $note . '.');
+            return Check::info('Passkeys', 'None registered. A passkey logs in with a fingerprint, face or screen lock; it is added under System > Security' . $note . '.');
         }
 
         return Check::ok('Passkeys', $count . ($count === 1 ? ' passkey' : ' passkeys') . ' bound to ' . $rpId . '; they work only on this host name, so a move to another one needs new ones' . $note . '.');
