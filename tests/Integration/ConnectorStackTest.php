@@ -15,7 +15,7 @@ use ThreadSafe\Web\AgentPairing;
 
 /**
  * The WordPress plugin `threadsafe-connector` (docs/PHASE13.md 9.12, M5.4) in a real WordPress 7 behind a real Apache with limits of 5 s and 64 MB: the ZIP
- * is installed and activated with WP-CLI (as the web server's user), the page under Tools is used through a logged-in browser (settings, pairing, the
+ * is installed and activated with WP-CLI (as the web server's user), the page under Settings is used through a logged-in browser (settings, pairing, the
  * switch), the central side makes a backup through the agent, and the plugin is deactivated, updated (the directory replaced) and uninstalled while the
  * pairing and the archives are watched. A real PHP below 8.4 (the WordPress 6.0 service) is asked at the door.
  *
@@ -200,13 +200,13 @@ final class ConnectorStackTest extends IntegrationTestCase
         self::assertTrue(AgeKeys::isRecipient(self::$public));
 
         $admin = self::admin();
-        $page = $admin->get('/wp-admin/tools.php?page=threadsafe-connector');
+        $page = $admin->get('/wp-admin/options-general.php?page=threadsafe-connector');
         self::assertSame(200, $page['status'], substr($page['body'], 0, 500));
         self::assertStringContainsString('ThreadSafe Connector', $page['body']);
         self::assertStringContainsString('name="recipients"', $page['body'], mb_substr(trim((string) preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('~<script.*?</script>|<style.*?</style>~s', '', (string) strstr($page['body'], 'class="wrap'))))), 0, 1500));
         self::assertStringNotContainsString('Fatal error', $page['body']);
         $csrf = self::found('~name="csrf" value="([^"]+)"~', $page['body']);
-        $url = '/wp-admin/tools.php?page=threadsafe-connector';
+        $url = '/wp-admin/options-general.php?page=threadsafe-connector';
 
         $refused = $admin->post($url, ['action' => 'connector-save', 'csrf' => $csrf, 'recipients' => '', 'exclude' => '', 'part_size' => '']);
         self::assertStringContainsString('Paste at least one public key', $refused['body'], 'nothing is stored without a key');
@@ -317,7 +317,7 @@ final class ConnectorStackTest extends IntegrationTestCase
         [$status, $body] = self::signed('api=status');
         self::assertSame(200, $status, 'the pairing survived the update: ' . $body);
         self::assertSame(['id' => self::PROFILE, 'ready' => true], json_decode($body, true)['profile']);
-        $page = self::admin()->get('/wp-admin/tools.php?page=threadsafe-connector');
+        $page = self::admin()->get('/wp-admin/options-general.php?page=threadsafe-connector');
         self::assertSame(200, $page['status']);
         self::assertStringContainsString('Paired with the profile <code>' . self::PROFILE . '</code>', $page['body']);
     }

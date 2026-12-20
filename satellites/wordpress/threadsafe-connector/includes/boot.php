@@ -15,7 +15,7 @@ register_activation_hook(THREADSAFE_CONNECTOR_FILE, __NAMESPACE__ . '\\activate'
 register_deactivation_hook(THREADSAFE_CONNECTOR_FILE, __NAMESPACE__ . '\\deactivate');
 
 add_action('admin_menu', static function (): void {
-    add_management_page('ThreadSafe Connector', 'ThreadSafe', 'manage_options', 'threadsafe-connector', __NAMESPACE__ . '\\render_page');
+    add_options_page('ThreadSafe Connector', 'ThreadSafe', 'manage_options', 'threadsafe-connector', __NAMESPACE__ . '\\render_page');
 });
 
 add_action('admin_notices', __NAMESPACE__ . '\\show_failure');

@@ -15,7 +15,7 @@ Terms: the **agent** is `threadsafe-backup.php` working in a mode that answers s
 ### WordPress (the plugin)
 
 1. Download `threadsafe-connector-wordpress-X.Y.Z.zip` from the release, upload it in the WordPress admin area (*Plugins > Add New > Upload*) and activate it. It needs PHP 8.4 and says so instead of failing on an older PHP.
-2. Open *Tools > ThreadSafe*. The page folds: the section that is next is open, the done ones say in a line what they hold.
+2. Open *Settings > ThreadSafe*. The page folds: the section that is next is open, the done ones say in a line what they hold.
 3. **What to back up:** paste your **public key** (`age1...`), say what to leave out and the size of a part. If the page finds archives of other backup plugins (UpdraftPlus, All-in-One WP Migration, BackWPup and others), it offers a button to leave them out; nothing is left out unasked. Save.
 4. **The agent:** give the id of the profile (the name of the profile on the central side), check the address (it must be the public address of `agent.php` of the plugin), optionally the addresses that may ask, and press **Pair**. The **pairing string** is shown **once**: copy it with the button. It holds the secret of the pairing; treat it like a password.
 5. Switch the agent **on**.

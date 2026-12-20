@@ -1,6 +1,6 @@
 <?php
 /**
- * The work of the plugin ThreadSafe Connector (PHP 8.4; docs/PHASE13.md 9.12): switching it on and off, the page under Tools, and the removal. The plugin
+ * The work of the plugin ThreadSafe Connector (PHP 8.4; docs/PHASE13.md 9.12): switching it on and off, the page under Settings, and the removal. The plugin
  * carries no logic of the backup. It loads the single file threadsafe-backup.php as a library (the constant THREADSAFE_LIBRARY: the file unpacks itself
  * as usual, loads its classes and returns instead of running its wizard) and hands everything to ThreadSafe\Web\AgentPlugin, AgentPage and AgentSetup,
  * the classes that the wizard of the tool and its shell command use as well. This file only defines functions: it is also loaded by uninstall.php.
