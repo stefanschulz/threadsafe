@@ -6,6 +6,7 @@ namespace ThreadSafe\Admin;
 
 use Closure;
 use Throwable;
+use ThreadSafe\Auth\TwoFactorException;
 use ThreadSafe\Core\Home;
 use ThreadSafe\Core\Paths;
 use ThreadSafe\Core\Version;
@@ -30,7 +31,7 @@ use ThreadSafe\Web\Response;
 /**
  * The section "Update" of the System page (docs/PHASE7.md 3.5): the installed version and the layout, the upload of a package with the
  * checksum from the release page (or a package put into `data/updates/` by FTP), the update in steps with its progress, the result - an
- * update that was taken back says why - and the roll-back to the previous release. It makes no request to anyone but the installation's
+ * update that was taken back says why - and the roll-back to the previous release. An update and a roll-back ask for the password again, and for the code where the second factor is on (Confirmation). It makes no request to anyone but the installation's
  * own address (the health check), and nothing on its own.
  */
 final class UpdateController
@@ -94,6 +95,7 @@ final class UpdateController
             . View::field('package', 'Package (threadsafe-X.Y.Z.zip)', 'file', '', ['required' => 'required', 'accept' => '.zip'])
             . View::field('sha256', 'SHA-256 of the package', 'text', '', ['required' => 'required', 'autocomplete' => 'off', 'spellcheck' => 'false', 'pattern' => '[0-9A-Fa-f]{64}'], 'The 64 characters from the release page.')
             . $this->options()
+            . $this->confirmationFields($context, 'upload_')
             . '<button type="submit">Upload and check</button></form></section>';
 
         $waiting = glob($this->updates() . '/*.zip') ?: [];
@@ -101,17 +103,48 @@ final class UpdateController
             $html .= '<section class="block"><h3>A package that is on the server already</h3><p>For a package larger than the upload limit of the host, or put there by FTP: <code>' . Html::e($this->updates()) . '</code>.</p>'
                 . View::form($context, '/system/update/start', View::select('file', 'File', array_combine(array_map('basename', $waiting), array_map(static fn (string $p): string => basename($p) . ' (' . SpaceCheck::format((int) filesize($p)) . ')', $waiting)), basename($waiting[0]))
                     . View::field('sha256', 'SHA-256 of the package', 'text', '', ['required' => 'required', 'autocomplete' => 'off', 'spellcheck' => 'false'])
-                    . $this->options() . '<button type="submit">Check and update</button>') . '</section>';
+                    . $this->options() . $this->confirmationFields($context, 'start_') . '<button type="submit">Check and update</button>') . '</section>';
         } else {
             $html .= '<p class="hint">A package larger than the upload limit of this host (' . Html::e((string) ini_get('upload_max_filesize')) . ') can be put into <code>' . Html::e($this->updates()) . '</code> by FTP; it is then offered here.</p>';
         }
         if ($pointer !== null && $pointer['previous'] !== null && Releases::usable($home, $pointer['previous'])) {
             $html .= '<section class="block"><h3>Go back</h3><p>Makes version ' . Html::e($pointer['previous']) . ' the active one again. The data stays as it is.</p>'
                 . ($this->services->twoFactor->fileExists() ? '<p class="flash warning">The second factor is on. A version from before it knows nothing of the file <code>two-factor.json</code>: after going back, the login asks for the password only. The file stays, so the second factor is on again as soon as a version that knows it is active.</p>' : '')
-                . View::form($context, '/system/update/rollback', '<button type="submit" class="danger">Go back to ' . Html::e($pointer['previous']) . '</button>', 'inline') . '</section>';
+                . View::form($context, '/system/update/rollback', $this->confirmationFields($context, 'back_') . '<button type="submit" class="danger">Go back to ' . Html::e($pointer['previous']) . '</button>') . '</section>';
         }
 
         return $html;
+    }
+
+    /** The password, and the code where the second factor is on: asked before an update and a roll-back. */
+    private function confirmationFields(Context $context, string $prefix): string
+    {
+        $fields = View::field($prefix . 'password', 'Your password', 'password', '', ['required' => 'required', 'autocomplete' => 'current-password']);
+
+        return $this->asksForTheCode($context->user() ?? '')
+            ? $fields . View::field($prefix . 'code', 'Code of the app, or a recovery code', 'text', '', ['required' => 'required', 'autocomplete' => 'one-time-code', 'spellcheck' => 'false'])
+            : $fields;
+    }
+
+    private function asksForTheCode(string $user): bool
+    {
+        try {
+            return $this->services->twoFactor->isOn($user);
+        } catch (TwoFactorException) {
+            return true;   // a damaged file does not open the way: the check says what is wrong
+        }
+    }
+
+    /** The refusal of an update or a roll-back that is not confirmed, or null. */
+    private function unconfirmed(Context $context, string $prefix): ?Response
+    {
+        $user = $context->user() ?? '';
+        $check = new Confirmation($this->services);
+        $refused = $this->asksForTheCode($user)
+            ? $check->passwordAndCode($context, $user, $prefix, 'before an update')
+            : $check->password($context, $user, $prefix . 'password', 'before an update');
+
+        return $refused === null ? null : $this->back($context, 'error', $refused[0]);
     }
 
     /** The two choices of an update: an older version, and no request to the own address to check the new one. */
@@ -187,6 +220,9 @@ final class UpdateController
      */
     public function upload(Context $context, array $params = []): Response
     {
+        if (($refused = $this->unconfirmed($context, 'upload_')) !== null) {
+            return $refused;
+        }
         $file = $context->request->files['package'] ?? null;
         if ($file === null || $file['error'] !== UPLOAD_ERR_OK) {
             return $this->back($context, 'error', $file === null ? 'No file arrived.' : $this->uploadError($file['error']));
@@ -211,6 +247,9 @@ final class UpdateController
      */
     public function start(Context $context, array $params = []): Response
     {
+        if (($refused = $this->unconfirmed($context, 'start_')) !== null) {
+            return $refused;
+        }
         $name = basename((string) $context->request->post('file'));
         $path = $this->updates() . '/' . $name;
         if (preg_match('/^[A-Za-z0-9._-]+\.zip$/', $name) !== 1 || !is_file($path)) {
@@ -325,6 +364,9 @@ final class UpdateController
         $home = $this->home();
         if ($home === null) {
             return $this->back($context, 'error', 'This installation is not from a release.');
+        }
+        if (($refused = $this->unconfirmed($context, 'back_')) !== null) {
+            return $refused;
         }
         try {
             $done = Rollback::run($home, $this->services->data);

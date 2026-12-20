@@ -289,6 +289,8 @@ The page has seven **sections**, side by side under the title; one is shown at a
 
 ### Updating
 
+**An update and a roll-back are confirmed with your password**, and with a code of the app (or a recovery code) where the second factor is on: somebody who has got hold of a logged-in session cannot change the program. A passkey does not stand in for the password here. Wrong entries count in the throttle of the login. The command line asks for nothing, because whoever has a shell can write the program anyway.
+
 The update never looks for anything on its own: ThreadSafe makes no request to find a new version. You download `threadsafe-X.Y.Z.zip` and note its SHA-256 from the release page, then on *System → Update* upload the file and type the SHA-256 (a file larger than the upload limit of the host, or put there by FTP, goes into `data/updates/` and is offered in a list). The same on the command line: `php <home>/bin/threadsafe update threadsafe-X.Y.Z.zip --sha256=<hash> --url=https://example.org/threadsafe`.
 
 What happens, in this order, and what stays untouched until the step before it has passed:

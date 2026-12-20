@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace ThreadSafe\Tests\Unit\Admin;
 
 use PHPUnit\Framework\TestCase;
+use ThreadSafe\Admin\AdminStore;
 use ThreadSafe\Admin\Context;
+use ThreadSafe\Auth\Totp;
 use ThreadSafe\Admin\Services;
 use ThreadSafe\Admin\UpdateController;
 use ThreadSafe\Admin\Urls;
@@ -24,6 +26,7 @@ use ThreadSafe\Web\Response;
 final class UpdateControllerTest extends TestCase
 {
     use TempDirectory;
+    private const string PASSWORD = 'a long enough password';
 
     private string $base = '';
 
@@ -48,6 +51,8 @@ final class UpdateControllerTest extends TestCase
             $state = $outcome->state;
         } while (!$outcome->finished);
         $this->health = static fn (): HealthResult => HealthResult::ok('The new version started and answered as version 0.2.0.');
+        is_dir($this->data) || mkdir($this->data, 0700, true);
+        (new AdminStore($this->data . '/admin.json'))->setPassword('admin', self::PASSWORD);
     }
 
     protected function tearDown(): void
@@ -77,7 +82,7 @@ final class UpdateControllerTest extends TestCase
     {
         $file = ['name' => $name, 'tmp_name' => $package, 'size' => (int) filesize($package), 'error' => UPLOAD_ERR_OK];
 
-        return $this->controller()->upload($this->context(['sha256' => $sha ?? (string) hash_file('sha256', $package)], ['package' => $file]));
+        return $this->controller()->upload($this->context(['upload_password' => self::PASSWORD, 'sha256' => $sha ?? (string) hash_file('sha256', $package)], ['package' => $file]));
     }
 
     /** @return array<string, mixed> the answer of the last tick */
@@ -90,6 +95,39 @@ final class UpdateControllerTest extends TestCase
         }
 
         return $answer;
+    }
+
+    public function testWithoutThePasswordNothingIsUploadedStartedOrRolledBack(): void
+    {
+        $package = $this->package('0.2.0');
+        $file = ['name' => 'threadsafe-0.2.0.zip', 'tmp_name' => $package, 'size' => (int) filesize($package), 'error' => UPLOAD_ERR_OK];
+        $sha = (string) hash_file('sha256', $package);
+        $this->controller()->upload($this->context(['sha256' => $sha], ['package' => $file]));
+        $this->controller()->upload($this->context(['sha256' => $sha, 'upload_password' => 'not it'], ['package' => $file]));
+        self::assertSame([], glob($this->data . '/updates/*.zip') ?: []);
+
+        mkdir($this->data . '/updates', 0700, true);
+        copy($package, $this->data . '/updates/threadsafe-0.2.0.zip');
+        $this->controller()->start($this->context(['file' => 'threadsafe-0.2.0.zip', 'sha256' => $sha, 'start_password' => 'not it']));
+        self::assertSame([], glob($this->data . '/runs/*') ?: [], 'no run was made');
+
+        // the throttle makes the third wrong password wait: forget the ones above
+        array_map(unlink(...), glob((new Services($this->data))->throttleDirectory() . '/*') ?: []);
+        $context = $this->context(['back_password' => 'not it']);
+        $this->controller()->rollback($context);
+        self::assertStringContainsString('The password is wrong.', (string) json_encode($context->session));
+    }
+
+    public function testWithTheSecondFactorOnACodeIsNeededToo(): void
+    {
+        $secret = Totp::newSecret();
+        (new Services($this->data))->twoFactor->enable('admin', $secret, []);
+        $section = $this->controller()->section($this->context([], [], 'GET'));
+        self::assertStringContainsString('name="upload_code"', $section);
+
+        $package = $this->package('0.2.0');
+        $this->upload($package);
+        self::assertSame([], glob($this->data . '/updates/*.zip') ?: [], 'the password alone is not enough');
     }
 
     public function testACloneIsToldHowItIsUpdated(): void
@@ -206,7 +244,7 @@ final class UpdateControllerTest extends TestCase
         };
         $package = $this->package('0.2.0');
         $file = ['name' => 'threadsafe-0.2.0.zip', 'tmp_name' => $package, 'size' => (int) filesize($package), 'error' => UPLOAD_ERR_OK];
-        $this->controller()->upload($this->context(['sha256' => (string) hash_file('sha256', $package), 'skipcheck' => '1'], ['package' => $file]));
+        $this->controller()->upload($this->context(['upload_password' => self::PASSWORD, 'sha256' => (string) hash_file('sha256', $package), 'skipcheck' => '1'], ['package' => $file]));
         $controller = $this->controller();
         $this->tickToTheEnd($controller);
 
@@ -223,7 +261,7 @@ final class UpdateControllerTest extends TestCase
         $controller->discard($this->context());
         self::assertStringContainsString('Go back to 0.1.0', $controller->section($this->context([], [], 'GET')));
 
-        $response = $controller->rollback($this->context());
+        $response = $controller->rollback($this->context(['back_password' => self::PASSWORD]));
 
         self::assertSame(303, $response->status);
         self::assertSame('0.1.0', Home::readPointer($this->home)['release'] ?? null);
@@ -247,8 +285,8 @@ final class UpdateControllerTest extends TestCase
 
     public function testNoFileAndAFileThatWasTooLargeAreMessagesNotRuns(): void
     {
-        $none = $this->controller()->upload($this->context());
-        $large = $this->controller()->upload($this->context([], ['package' => ['name' => 'x.zip', 'tmp_name' => '', 'size' => 0, 'error' => UPLOAD_ERR_INI_SIZE]]));
+        $none = $this->controller()->upload($this->context(['upload_password' => self::PASSWORD]));
+        $large = $this->controller()->upload($this->context(['upload_password' => self::PASSWORD], ['package' => ['name' => 'x.zip', 'tmp_name' => '', 'size' => 0, 'error' => UPLOAD_ERR_INI_SIZE]]));
 
         self::assertSame(303, $none->status);
         self::assertSame(303, $large->status);
@@ -262,7 +300,7 @@ final class UpdateControllerTest extends TestCase
         $controller = $this->controller();
         self::assertStringContainsString('<option value="threadsafe-0.2.0.zip"', $controller->section($this->context([], [], 'GET')));
 
-        $response = $controller->start($this->context(['file' => 'threadsafe-0.2.0.zip', 'sha256' => (string) hash_file('sha256', $this->data . '/updates/threadsafe-0.2.0.zip')]));
+        $response = $controller->start($this->context(['start_password' => self::PASSWORD, 'file' => 'threadsafe-0.2.0.zip', 'sha256' => (string) hash_file('sha256', $this->data . '/updates/threadsafe-0.2.0.zip')]));
         $answer = $this->tickToTheEnd($controller);
 
         self::assertSame(303, $response->status);
@@ -276,9 +314,9 @@ final class UpdateControllerTest extends TestCase
         $outside = $this->package('0.2.0');
 
         $controller = $this->controller();
-        $controller->start($this->context(['file' => '../../' . basename($outside), 'sha256' => str_repeat('a', 64)]));
-        $controller->start($this->context(['file' => '/etc/passwd', 'sha256' => str_repeat('a', 64)]));
-        $controller->start($this->context(['file' => 'missing.zip', 'sha256' => str_repeat('a', 64)]));
+        $controller->start($this->context(['start_password' => self::PASSWORD, 'file' => '../../' . basename($outside), 'sha256' => str_repeat('a', 64)]));
+        $controller->start($this->context(['start_password' => self::PASSWORD, 'file' => '/etc/passwd', 'sha256' => str_repeat('a', 64)]));
+        $controller->start($this->context(['start_password' => self::PASSWORD, 'file' => 'missing.zip', 'sha256' => str_repeat('a', 64)]));
 
         self::assertSame([], glob($this->data . '/runs/update-*.json') ?: [], 'no run was made');
     }

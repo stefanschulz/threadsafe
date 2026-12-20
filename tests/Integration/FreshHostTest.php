@@ -135,7 +135,7 @@ final class FreshHostTest extends IntegrationTestCase
     {
         $browser->get('/system?tab=update');
 
-        return $browser->interface('/system/update/upload', ['sha256' => $sha ?? (string) hash_file('sha256', $package)], ['package' => [$package, basename($package)]]);
+        return $browser->interface('/system/update/upload', ['upload_password' => self::PASSWORD, 'sha256' => $sha ?? (string) hash_file('sha256', $package)], ['package' => [$package, basename($package)]]);
     }
 
     /**
@@ -304,7 +304,7 @@ final class FreshHostTest extends IntegrationTestCase
 
         $browser->interface('/system/update/discard');
         self::assertStringContainsString('Go back to 0.1.0', $browser->get('/system?tab=update')['body']);
-        $back = $browser->interface('/system/update/rollback');
+        $back = $browser->interface('/system/update/rollback', ['back_password' => self::PASSWORD]);
         self::assertSame(303, $back['status']);
         self::assertSame('0.1.0', $this->pointer());
         self::assertStringContainsString('/index.php?asset=app.css&amp;v=0.1.0', $browser->get('/system')['body']);

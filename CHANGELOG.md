@@ -8,6 +8,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ### Changed
 
+- **An update and a roll-back ask for your password** on the System page, and for a code of the second factor where it is on. The command line is as before.
 - **A connector says where to go next.** After the activation the WordPress plugin shows a notice with a link to its page (and has a *Settings* link in the list of plugins); after the installation the Joomla component shows a button to its page under the message of the installer.
 - **The page of the WordPress plugin is under *Settings > ThreadSafe*,** no longer under *Tools*. The plugin has to be updated for this; a bookmark of the old address has to be set again.
 - **The tools make their own key file.** `threadsafe-install.php`, `threadsafe-restore.php` and `threadsafe-backup.php` no longer ask you to create a key file: on the first visit they write one with a random key, and you read it by FTP or with the file manager of the host. The setup of the web interface does the same with `setup-key.php`. A key file of your own is used as before.
