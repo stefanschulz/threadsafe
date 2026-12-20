@@ -15,7 +15,7 @@ Terms: the **agent** is `threadsafe-backup.php` working in a mode that answers s
 ### WordPress (the plugin)
 
 1. Download `threadsafe-connector-wordpress-X.Y.Z.zip` from the release, upload it in the WordPress admin area (*Plugins > Add New > Upload*) and activate it. It needs PHP 8.4 and says so instead of failing on an older PHP.
-2. Open *Settings > ThreadSafe*. The page folds: the section that is next is open, the done ones say in a line what they hold.
+2. Open *Settings > ThreadSafe* (the notice after the activation and the *Settings* link in the list of plugins lead there). The page folds: the section that is next is open, the done ones say in a line what they hold.
 3. **What to back up:** paste your **public key** (`age1...`), say what to leave out and the size of a part. If the page finds archives of other backup plugins (UpdraftPlus, All-in-One WP Migration, BackWPup and others), it offers a button to leave them out; nothing is left out unasked. Save.
 4. **The agent:** give the id of the profile (the name of the profile on the central side), check the address (it must be the public address of `agent.php` of the plugin), optionally the addresses that may ask, and press **Pair**. The **pairing string** is shown **once**: copy it with the button. It holds the secret of the pairing; treat it like a password.
 5. Switch the agent **on**.
@@ -38,7 +38,7 @@ PrestaShop's `modules/.htaccess` denies every PHP file; the module brings its ow
 For Joomla 5.4 and 6 on **PHP 8.4 or newer**. Joomla 5 can run on older PHP; the component then refuses to install and says so, and a Joomla 5 site on PHP 8.3 cannot use the connector. It is one component, `com_threadsafeconnector`, and does the same as the plugin and the module.
 
 1. Download `threadsafe-connector-joomla-X.Y.Z.zip` from the release and install it in the administration (*System > Install > Extensions > Upload Package File*), or with `php cli/joomla.php extension:install --path=FILE` as the user of the web server (the installer of Joomla unpacks next to the ZIP, so that directory must be writable for that user).
-2. Open *Components > ThreadSafe Connector* as a *Super User* (the page opens for nobody else). Steps 3 to 5 of the WordPress plugin are the same: your public key and what to leave out, the id of the profile and **Pair** (the pairing string is shown **once**), then switch the agent **on**. The address to enter is that of `components/com_threadsafeconnector/agent.php` on the public address of the site; the page asks the web server whether the door is reachable.
+2. Open *Components > ThreadSafe Connector* (the installer shows a button to it) as a *Super User* (the page opens for nobody else). Steps 3 to 5 of the WordPress plugin are the same: your public key and what to leave out, the id of the profile and **Pair** (the pairing string is shown **once**), then switch the agent **on**. The address to enter is that of `components/com_threadsafeconnector/agent.php` on the public address of the site; the page asks the web server whether the door is reachable.
 
 Where things live: the component is in `components/com_threadsafeconnector/` (the door `agent.php` and the tool) and `administrator/components/com_threadsafeconnector/` (the page); the settings, the pairing and the archives are in `tmp/threadsafe-<random>/`, which an update of the component and the cleaning of the cache of Joomla do not touch; a pointer file `tmp/threadsafe-agent.php` finds that directory. All of it is left out of the backups, and a restored copy of the site has no agent.
 

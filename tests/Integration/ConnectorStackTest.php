@@ -200,6 +200,10 @@ final class ConnectorStackTest extends IntegrationTestCase
         self::assertTrue(AgeKeys::isRecipient(self::$public));
 
         $admin = self::admin();
+        $plugins = $admin->get('/wp-admin/plugins.php')['body'];
+        self::assertStringContainsString('Set it up and pair it with your ThreadSafe', $plugins, 'the notice after the activation');
+        self::assertStringContainsString('options-general.php?page=threadsafe-connector', $plugins);
+        self::assertStringNotContainsString('Set it up and pair it', $admin->get('/wp-admin/plugins.php')['body'], 'the notice is shown once');
         $page = $admin->get('/wp-admin/options-general.php?page=threadsafe-connector');
         self::assertSame(200, $page['status'], substr($page['body'], 0, 500));
         self::assertStringContainsString('ThreadSafe Connector', $page['body']);

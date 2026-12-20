@@ -19,3 +19,5 @@ add_action('admin_menu', static function (): void {
 });
 
 add_action('admin_notices', __NAMESPACE__ . '\\show_failure');
+add_action('admin_notices', __NAMESPACE__ . '\\show_welcome');
+add_filter('plugin_action_links_' . plugin_basename(THREADSAFE_CONNECTOR_FILE), __NAMESPACE__ . '\\action_links');

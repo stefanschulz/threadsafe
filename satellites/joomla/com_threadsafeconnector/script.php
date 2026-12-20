@@ -38,6 +38,7 @@ class Com_ThreadsafeconnectorInstallerScript
         if ($problem !== null) {
             Factory::getApplication()->enqueueMessage('ThreadSafe Connector was installed but is not switched on: ' . $problem, 'warning');
         }
+        $this->showWayToThePage();
 
         return true;
     }
@@ -56,6 +57,15 @@ class Com_ThreadsafeconnectorInstallerScript
         }
 
         return true;
+    }
+
+    /** Under the message of the installer: the way to the page of the component. */
+    private function showWayToThePage()
+    {
+        if (Factory::getApplication()->isClient('administrator')) {
+            echo '<p>ThreadSafe Connector is installed. Set it up and pair it with your ThreadSafe:</p>'
+                . '<p><a class="btn btn-primary" style="color:#fff;text-decoration:none" href="index.php?option=com_threadsafeconnector">Set up ThreadSafe Connector</a></p>';
+        }
     }
 
     private function connector()

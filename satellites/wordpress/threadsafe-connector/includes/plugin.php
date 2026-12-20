@@ -25,6 +25,8 @@ const TOOL = 'threadsafe-backup.php';
 const NONCE = 'threadsafe-connector';
 
 const FAILURE = 'threadsafe_connector_failure';
+/** Set by the activation, until the notice with the way to the settings was shown once. */
+const WELCOME = 'threadsafe_connector_welcome';
 
 /** The directory of the plugin. */
 function directory(): string
@@ -108,6 +110,28 @@ function show_failure(): void
     }
 }
 
+function settings_link(string $text): string
+{
+    return '<a href="' . esc_url(admin_url('options-general.php?page=threadsafe-connector')) . '">' . esc_html($text) . '</a>';
+}
+
+/** @param array<int|string, string> $links of this plugin in the list of plugins */
+function action_links(array $links): array
+{
+    return current_user_can('manage_options') ? array_merge(['settings' => settings_link('Settings')], $links) : $links;
+}
+
+/** Once after the activation: the way to the settings. */
+function show_welcome(): void
+{
+    if (!current_user_can('manage_options') || get_option(WELCOME) === false) {
+        return;
+    }
+    delete_option(WELCOME);
+    echo '<div class="notice notice-info is-dismissible"><p><strong>ThreadSafe Connector</strong> is switched on. Set it up and pair it with your ThreadSafe: '
+        . settings_link('Settings > ThreadSafe') . '</p></div>';
+}
+
 function activate(): void
 {
     try {
@@ -116,6 +140,7 @@ function activate(): void
         }
         agent_plugin()->activate(uploads()['basedir']);
         remember_failure(null);
+        update_option(WELCOME, '1', false);
     } catch (\Throwable $e) {
         remember_failure($e->getMessage());
     }
@@ -134,6 +159,7 @@ function deactivate(): void
 /** Called by uninstall.php: the pointer, the state and, if asked, the archives. */
 function uninstall(bool $archives): void
 {
+    delete_option(WELCOME);
     try {
         agent_plugin()->uninstall($archives);
     } catch (\Throwable) {
