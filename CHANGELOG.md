@@ -8,7 +8,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ### Changed
 
-- **Security is a section of the System page**, no longer an entry of the menu (the address `/security` stays). The parts of each section of the System page are set apart in boxes, and the settings are in four groups.
+- **Security is a section of the System page**, no longer an entry of the menu (the address `/security` stays). The parts of each section of the System page are set apart in boxes, and the settings are in four groups. The same boxes set apart the settings of a profile and the steps of the restore help.
 
 ## [1.7.0] - 2026-12-19
 

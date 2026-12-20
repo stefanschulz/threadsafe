@@ -136,12 +136,12 @@ final class ProfileController
             foreach ($rows as $label => $value) {
                 $facts .= self::fact($label, Html::e($value));
             }
-            $content = '<h2>Settings</h2><dl class="facts roomy">' . $facts . '</dl>'
+            $content = '<section class="block"><h2>Settings</h2><dl class="facts roomy">' . $facts . '</dl>'
                 . '<div class="actions"><a class="button secondary" href="' . Html::e($context->urls->to("/profiles/$id/edit")) . '">Edit</a> '
                 . View::form($context, "/profiles/$id/test", '<button type="submit" class="secondary">Test the connection</button>', 'inline')
-                . ($profile->remote === null ? ' <a class="button secondary" href="' . Html::e($context->urls->to("/profiles/$id/keys")) . '">Keys</a>' : '') . '</div>'
-                . '<h2>Remove</h2><p class="hint">Takes the profile out of ThreadSafe; its backups stay on disk (the next page asks what to do with them).</p>'
-                . '<p><a class="button danger" href="' . Html::e($context->urls->to("/profiles/$id/delete")) . '">Remove the profile</a></p>';
+                . ($profile->remote === null ? ' <a class="button secondary" href="' . Html::e($context->urls->to("/profiles/$id/keys")) . '">Keys</a>' : '') . '</div></section>'
+                . '<section class="block"><h2>Remove</h2><p class="hint">Takes the profile out of ThreadSafe; its backups stay on disk (the next page asks what to do with them).</p>'
+                . '<p><a class="button danger" href="' . Html::e($context->urls->to("/profiles/$id/delete")) . '">Remove the profile</a></p></section>';
         } else {
             $content = $backups->runsBox($context, $id) . $catalog->checksBox($context, $id)
                 . '<details class="form-section start-options"><summary><h2>Back up with options</h2><span class="summary-value">a passphrase for this backup, skip the check of the room</span></summary><div class="form-section-body">' . $backups->startForm($context, $id) . '</div></details>'
