@@ -50,7 +50,6 @@ final class AuthController
     public function login(Context $context, array $params = []): Response
     {
         $request = $context->request;
-        $user = trim((string) $request->post('user'));
         $throttle = $this->loginThrottle();
 
         if (self::plainHttp($context) && $request->post('plain') !== '1') {
@@ -65,15 +64,15 @@ final class AuthController
         if ($wait > 0) {
             return $this->loginForm($context, "Too many wrong attempts. Wait $wait seconds before trying again.", 429)->withHeader('Retry-After: ' . $wait);
         }
-        if (!$this->services->admin->verify($user === '' ? AdminStore::DEFAULT_USER : $user, (string) $request->post('password'))) {
+        if (!$this->services->admin->verify(AdminStore::DEFAULT_USER, (string) $request->post('password'))) {
             $throttle->failed($request->remoteAddress, 'wrong login');
-            $this->services->audit->record('login.failed', $user, $request->remoteAddress);
+            $this->services->audit->record('login.failed', AdminStore::DEFAULT_USER, $request->remoteAddress);
 
-            return $this->loginForm($context, 'The user name or the password is wrong.', 403);
+            return $this->loginForm($context, 'The password is wrong.', 403);
         }
 
         $throttle->reset();
-        $name = $user === '' ? AdminStore::DEFAULT_USER : $user;
+        $name = AdminStore::DEFAULT_USER;
         try {
             $secondFactor = $this->services->twoFactor->isOn($name);
         } catch (TwoFactorException) {
@@ -547,7 +546,6 @@ final class AuthController
         $request = $context->request;
         $inner = ($error !== '' ? '<p class="flash error" role="alert">' . Html::e($error) . '</p>' : '')
             . $this->passkeyButton($context, 'Log in with a passkey')
-            . View::field('user', 'User', 'text', $request->post('user') ?? '', ['autocomplete' => 'username', 'placeholder' => AdminStore::DEFAULT_USER])
             . View::field('password', 'Password', 'password', '', ['autocomplete' => 'current-password', 'autofocus' => 'autofocus', 'required' => 'required'])
             . $this->plainWarning($context) . '<button type="submit">Log in</button>';
 

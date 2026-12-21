@@ -325,7 +325,7 @@ final class TwoFactorLoginTest extends TestCase
         $answer = $this->browser->send('POST', '/login', ['user' => 'admin', 'password' => 'not the password at all']);
 
         self::assertSame(403, $answer->status);
-        self::assertStringContainsString('The user name or the password is wrong.', $answer->body);
+        self::assertStringContainsString('The password is wrong.', $answer->body);
         self::assertStringNotContainsString('second', $answer->body);
     }
 

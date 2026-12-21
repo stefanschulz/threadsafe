@@ -315,17 +315,14 @@ final class KernelTest extends TestCase
         self::assertStringContainsString('Path=/ts/public/; HttpOnly; SameSite=Strict; Secure', $response->headers('Set-Cookie')[0] ?? '');
     }
 
-    public function testAWrongPasswordGetsTheSameAnswerAsAnUnknownUserAndIsRecordedWithoutThePassword(): void
+    public function testAWrongPasswordIsRefusedAndRecordedWithoutThePassword(): void
     {
         $this->installed();
 
         $wrong = $this->post('/login', ['user' => 'admin', 'password' => 'wrong password one'], withToken: false);
-        $unknown = $this->post('/login', ['user' => 'nobody', 'password' => 'wrong password two'], withToken: false);
 
         self::assertSame(403, $wrong->status);
-        self::assertSame(403, $unknown->status);
-        self::assertStringContainsString('The user name or the password is wrong.', $wrong->body);
-        self::assertStringContainsString('The user name or the password is wrong.', $unknown->body);
+        self::assertStringContainsString('The password is wrong.', $wrong->body);
         $log = (string) file_get_contents($this->data . '/audit.log');
         self::assertStringContainsString('login.failed', $log);
         self::assertStringNotContainsString('wrong password', $log);
@@ -479,7 +476,7 @@ final class KernelTest extends TestCase
         }
     }
 
-    public function testWhatAPersonTypesIsEscaped(): void
+    public function testWhatAPersonTypesIsNeverSentBackAsMarkup(): void
     {
         $this->installed();
         $hostile = '"><script>alert(1)</script>';
@@ -487,7 +484,6 @@ final class KernelTest extends TestCase
         $response = $this->post('/login', ['user' => $hostile, 'password' => 'wrong password here'], withToken: false);
 
         self::assertStringNotContainsString('<script>alert(1)', $response->body);
-        self::assertStringContainsString('&quot;&gt;&lt;script&gt;', $response->body);
         self::assertStringNotContainsString('wrong password here', $response->body, 'a password is never sent back');
     }
 
