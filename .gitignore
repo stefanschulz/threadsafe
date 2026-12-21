@@ -35,3 +35,6 @@
 /resources/
 
 .claude/handoff/
+
+# working files of the design (Affinity)
+/.design/*.af
