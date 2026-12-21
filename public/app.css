@@ -107,6 +107,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 html.js .js-only { display: flex !important; }
 .needs-js { display: none; }
 html.js .needs-js { display: block; }
+.login-box { padding: 1rem 1.25rem; margin: 0 0 1rem; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.login-box .field { margin-top: 0; }
+.login-box button { margin-bottom: 0; }
+.login-box .flash { margin-top: 0; }
+.passkey-login.login-box p#passkey-login-message { margin: 0 0 0.75rem; }
 html.js .no-js-only { display: none; }
 .icon { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 

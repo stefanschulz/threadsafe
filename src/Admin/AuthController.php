@@ -333,13 +333,13 @@ final class AuthController
     }
 
     /** The button of the login with a passkey: shown only where it can work and only to a browser with script. */
-    private function passkeyButton(Context $context, string $label): string
+    private function passkeyButton(Context $context, string $label, string $class = ''): string
     {
         if ($this->passkeyHost($context) === null) {
             return '';
         }
 
-        return '<div class="needs-js passkey-login"><button type="button" id="passkey-login" class="secondary" data-options-url="' . Html::e($context->urls->to('/login/passkey/options'))
+        return '<div class="needs-js passkey-login' . ($class !== '' ? ' ' . $class : '') . '"><button type="button" id="passkey-login" class="secondary" data-options-url="' . Html::e($context->urls->to('/login/passkey/options'))
             . '" data-login-url="' . Html::e($context->urls->to('/login/passkey')) . '">' . Html::e($label) . '</button>'
             . '<p id="passkey-login-message" class="flash" role="alert" hidden></p></div>';
     }
@@ -544,12 +544,12 @@ final class AuthController
     private function loginForm(Context $context, string $error, int $status): Response
     {
         $request = $context->request;
-        $inner = ($error !== '' ? '<p class="flash error" role="alert">' . Html::e($error) . '</p>' : '')
-            . $this->passkeyButton($context, 'Log in with a passkey')
-            . View::field('password', 'Password', 'password', '', ['autocomplete' => 'current-password', 'autofocus' => 'autofocus', 'required' => 'required'])
+        $notice = $error !== '' ? '<p class="flash error" role="alert">' . Html::e($error) . '</p>' : '';
+        $inner = View::field('password', 'Password', 'password', '', ['autocomplete' => 'current-password', 'autofocus' => 'autofocus', 'required' => 'required'])
             . $this->plainWarning($context) . '<button type="submit">Log in</button>';
 
-        return View::bare($context, 'Log in', View::form($context, '/login', $inner), $status);
+        // two boxes: the password, and below it the passkey
+        return View::bare($context, 'Log in', $notice . View::form($context, '/login', $inner, 'login-box') . $this->passkeyButton($context, 'Log in with a passkey', 'login-box'), $status);
     }
 
     private function setupForm(Context $context, string $error, int $status, string $key = ''): Response
