@@ -67,7 +67,7 @@ final class View
         return self::document(
             $context,
             $title,
-            '<a class="skip" href="#content">Skip to the content</a><div class="app">' . $side . '<div class="content"><main id="content" tabindex="-1">' . self::flashes($context) . $heading . $body . '</main>' . self::footer(true) . '</div></div>',
+            '<a class="skip" href="#content">Skip to the content</a><div class="app">' . $side . '<div class="content"><main id="content" tabindex="-1">' . self::flashes($context) . $heading . $body . '</main>' . self::footer() . '</div></div>',
             $status,
             true,
         );
@@ -80,7 +80,7 @@ final class View
     {
         $header = '<header class="bar"><span class="mark">' . Logo::svg() . '<span class="side-label">ThreadSafe</span></span>' . self::themeSwitch($context) . '</header>';
 
-        return self::document($context, $title, '<a class="skip" href="#content">Skip to the content</a>' . $header . '<main class="narrow" id="content" tabindex="-1">' . self::flashes($context) . '<h1>' . Html::e($title) . '</h1>' . $body . '</main>' . self::footer(), $status);
+        return self::document($context, $title, '<a class="skip" href="#content">Skip to the content</a>' . $header . '<main class="narrow" id="content" tabindex="-1">' . self::flashes($context) . '<h1>' . Html::e($title) . '</h1>' . $body . '</main>', $status);
     }
 
     /** The cookie of the colour scheme: `light` or `dark`; anything else (no cookie, a forged one) is automatic. */
@@ -109,10 +109,10 @@ final class View
         return '<div class="theme js-only" role="group" aria-label="Colour scheme">' . $buttons . '</div>';
     }
 
-    /** The footer: the version stands under the name in the menu once a person is logged in, and not at all before (it helps no one who is not). */
-    private static function footer(bool $loggedIn = false): string
+    /** The footer of the pages behind the login; the pages before it (login, setup) have none. */
+    private static function footer(): string
     {
-        return '<footer>ThreadSafe' . ($loggedIn ? ' &middot; ' . AboutController::LICENSE : '') . '</footer>';
+        return '<footer>ThreadSafe &middot; ' . AboutController::LICENSE . '</footer>';
     }
 
     /**

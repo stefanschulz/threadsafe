@@ -8,6 +8,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ### Changed
 
+- The pages before the login (login, setup) have no footer; it stood alone at the left edge.
 - The login asks for the password only. There is one administrator, and the field *User* never did anything else than name it `admin`. A wrong password now says "The password is wrong.".
 
 ## [1.9.0] - 2026-12-21

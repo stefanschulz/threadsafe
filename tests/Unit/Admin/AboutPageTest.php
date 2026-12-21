@@ -104,6 +104,6 @@ final class AboutPageTest extends TestCase
         // page does not hide it from someone who looks at them; what it does not do is to print it
         self::assertStringNotContainsString(Version::CURRENT, html_entity_decode(strip_tags($login)), 'the page before the login does not print which version it is');
         self::assertStringNotContainsString('class="version', $login);
-        self::assertStringContainsString('<footer>ThreadSafe</footer>', $login);
+        self::assertStringNotContainsString('<footer', $login, 'the login has no footer');
     }
 }
