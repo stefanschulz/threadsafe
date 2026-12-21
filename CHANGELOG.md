@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-21
+
+**Safer and easier to start**: the tools make their own key file, an update and a roll-back ask for your password again, and the connectors say where to go next. **Connectors:** the WordPress plugin needs an update (its page is now under *Settings > ThreadSafe*, and it shows the new notice); the Joomla component only gains a button under the message of the installer, so it needs no update; the PrestaShop module is unchanged. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8, and the owner's field test of the new pages.
+
 ### Changed
 
 - **An update and a roll-back ask for your password** on the System page, and for a code of the second factor where it is on. The command line is as before.
