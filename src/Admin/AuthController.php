@@ -339,7 +339,7 @@ final class AuthController
             return '';
         }
 
-        return '<div class="needs-js passkey-login' . ($class !== '' ? ' ' . $class : '') . '"><button type="button" id="passkey-login" class="secondary" data-options-url="' . Html::e($context->urls->to('/login/passkey/options'))
+        return '<div class="needs-js passkey-login' . ($class !== '' ? ' ' . $class : '') . '"><button type="button" id="passkey-login"' . ($class === '' ? ' class="secondary"' : '') . ' data-options-url="' . Html::e($context->urls->to('/login/passkey/options'))
             . '" data-login-url="' . Html::e($context->urls->to('/login/passkey')) . '">' . Html::e($label) . '</button>'
             . '<p id="passkey-login-message" class="flash" role="alert" hidden></p></div>';
     }
