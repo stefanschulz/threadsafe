@@ -6,10 +6,15 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-24
+
+**A simpler login**: the page before the login asks for your password and nothing else. **Connectors:** unchanged, no update needed. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8.
+
 ### Changed
 
 - The pages before the login (login, setup) have no footer; it stood alone at the left edge.
 - The login asks for the password only. There is one administrator, and the field *User* never did anything else than name it `admin`. A wrong password now says "The password is wrong.".
+- The login is two boxes: the password, and below it the button of the passkey.
 
 ## [1.9.0] - 2026-12-21
 
