@@ -95,7 +95,7 @@ jobs:
         run: php tools/test-release.php release/dist/release "${{ needs.build.outputs.version }}"
 
   publish:
-    name: Publish the GitHub release
+    name: Create the GitHub release as a draft
     needs: [build, smoke]
     runs-on: ubuntu-latest
     permissions:
@@ -124,4 +124,8 @@ jobs:
             release/dist/release/threadsafe-connector-joomla-"$VERSION".zip \
             release/dist/release/extendant.json \
             release/dist/release/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --title "ThreadSafe $VERSION" --notes-file release/release-notes.md --verify-tag $PRE
+            --repo "$GITHUB_REPOSITORY" --title "ThreadSafe $VERSION" --notes-file release/release-notes.md --verify-tag --draft $PRE
+          {
+            echo "## The release is a draft"
+            echo "It has no signature yet, and nobody sees it. Sign and publish it: \`php tools/sign-release.php <private key> $VERSION\` (docs/PHASE20.md)."
+          } >> "$GITHUB_STEP_SUMMARY"

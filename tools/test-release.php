@@ -120,6 +120,13 @@ if (is_file("$tree/release.json")) {
     $check('bin/threadsafe --version says ' . $version, $code === 0 && trim($out) === "threadsafe $version", trim($out . $err));
     [$code, $out, $err] = $run("$php $tree/bin/threadsafe doctor --release=$tree/release.json");
     $check('doctor accepts this host for the release', $code === 0 && str_contains($out, 'meets its requirements'), trim($out . $err));
+    // the signature (docs/PHASE20.md): the package checks with a key of the test's own, and it brings the keys of the maintainer
+    $signed = 'require $argv[1]; $pair = sodium_crypto_sign_keypair(); $keys = [base64_encode(sodium_crypto_sign_publickey($pair))];'
+        . ' $sum = hash("sha256", "a package"); $sig = ThreadSafe\Update\Signature::sign($sum, sodium_crypto_sign_secretkey($pair));'
+        . ' echo json_encode([ThreadSafe\Update\Signature::fits($sum, $sig, $keys), ThreadSafe\Update\Signature::fits($sum, $sig, ThreadSafe\Update\ReleaseKeys::PUBLIC_KEYS),'
+        . ' count(ThreadSafe\Update\ReleaseKeys::PUBLIC_KEYS)]);';
+    [$code, $out, $err] = $run($php . ' -r ' . escapeshellarg($signed) . ' ' . escapeshellarg("$tree/vendor/autoload.php"));
+    $check('a signature fits its key only, and the package has the key in use and the spare', trim($out) === '[true,false,2]', trim($out . $err));
 }
 
 // ---------------------------------------------------------------------------------------------------- the installer installs it
