@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-25
+
+**Update notices for the connectors**: WordPress and Joomla can now tell you when there is a new ThreadSafe connector. **Connectors:** the WordPress plugin and the Joomla component have to be updated by hand once, so that they know where to ask; the PrestaShop module is unchanged. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8, and an update offered by the website, which does not serve the update files yet.
+
 ### Added
 
 - **The connectors report new versions.** The WordPress plugin and the Joomla component name an update address on `www.the-loom.de`, which their CMS asks by itself; a connector that is installed today has to be replaced by hand once. The address answers once the website offers the packages. The PrestaShop module is unchanged.
