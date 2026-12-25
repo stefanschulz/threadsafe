@@ -1,6 +1,6 @@
 # Phase 20 - Signed releases, and a hint that a newer one exists
 
-Status: **planned (2026-12-25, asked for by the owner). Work packages 0 (the spike, section 8), 1 (the signature), 2 (the check in the update), 3 (signing a release), 4 (the hint), 5 (fetching) and 6 (proof and documentation) are done (section 9); the first signed release is still to be made.** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
+Status: **planned (2026-12-25, asked for by the owner). Work packages 0 (the spike, section 8), 1 (the signature), 2 (the check in the update), 3 (signing a release), 4 (the hint), 5 (fetching) and 6 (proof and documentation) are done (section 9); 1.11.0 is the first signed release.** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
 
 ## 1. Goal and why
 
@@ -141,3 +141,5 @@ One release was compared. A later difference of versions between the image and t
 **Work package 5, 2026-12-25.** `Update\Fetch` and the action `fetch` of `Admin\UpdateController`; `FetchTest` and two cases in `UpdateControllerTest`. The download from GitHub was tried once by hand in the container with 1.10.0: the package arrived through the redirect; 1.10.0 has no `.sig`, so fetching a whole release can be seen only with the first signed one. Differs from the plan: the fetched package is stored as `data/updates/upload-....zip` like an uploaded one and the signature is not kept beside it.
 
 **Work package 6, 2026-12-25.** The whole stack test (`tests/stack/run.sh`) on MariaDB 10.11 is green (22 groups), phase 7 with a signed package on the fresh host among them; MySQL 8.4 and MariaDB 11.8 were not run. `README.md`, `INSTALL.md`, `docs/WEB.md` and `docs/PHASE7.md` 3.5 say what the update does now. The page *System > Update* and the hint on the overview were looked at in a browser; the two buttons touched each other and are apart now (after the stack run; checked with lint, PHPStan and `UpdateControllerTest`).
+
+**The first signed release, 1.11.0, 2026-12-25.** The workflow made the draft, the owner ran `tools/sign-release.php` (the build of the tag was the same as the package of the draft), which attached the signature and published. Checked afterwards on the published release: the files match `SHA256SUMS`, the signature fits with the keys in the program, and `NewestRelease` and `Fetch` found, downloaded and accepted it. Not yet seen: an installation that fetches a release with the button, which needs a release after 1.11.0.
