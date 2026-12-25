@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Added
+
+- WordPress connector: *View details* shows the new version, and an update is installed only if the download fits the checksum that the update address names. An installation by hand is not affected.
+
 ## [1.11.0] - 2026-12-25
 
 **Signed releases, and a hint that a newer version exists**: from this version on, the update in the web interface installs only a package that the maintainer has signed, and it can fetch that package itself. Updating from 1.10.0 to this version still works as before, with the SHA-256. **Connectors:** unchanged, no update needed. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8, and fetching a signed release from GitHub, which this is the first one of.

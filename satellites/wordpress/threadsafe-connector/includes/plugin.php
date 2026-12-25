@@ -136,6 +136,23 @@ function show_welcome(): void
 }
 
 /**
+ * What the update address says about the newest version of the plugin, or null when it cannot be had. It is asked anew every time, so that the package
+ * and its checksum belong together.
+ *
+ * @return array<string, mixed>|null
+ */
+function update_info(): ?array
+{
+    $response = wp_remote_get(UPDATES);
+    if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+        return null;
+    }
+    $info = json_decode(wp_remote_retrieve_body($response), true);
+
+    return is_array($info) ? $info : null;
+}
+
+/**
  * The answer to the question of WordPress whether there is a new version (filter `update_plugins_www.the-loom.de`). Whatever goes wrong, what WordPress
  * had stays: no answer means no update.
  *
@@ -151,14 +168,72 @@ function check_update(mixed $update, array $data, string $file): mixed
         return $update;
     }
 
-    $response = wp_remote_get(UPDATES);
-    if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-        return $update;
+    return update_info() ?? $update;
+}
+
+/**
+ * The window "View details" of the list of plugins and updates (filter `plugins_api`), from the same answer. For any other plugin, or without an answer,
+ * what WordPress had stays.
+ *
+ * @param mixed $result what WordPress had so far
+ * @param mixed $action what is asked for
+ * @param mixed $args   the arguments of the question, with the `slug` of the plugin
+ *
+ * @return mixed
+ */
+function plugin_details(mixed $result, mixed $action, mixed $args): mixed
+{
+    if ($action !== 'plugin_information' || ($args->slug ?? '') !== dirname(plugin_basename(THREADSAFE_CONNECTOR_FILE))) {
+        return $result;
+    }
+    $info = update_info();
+    if ($info === null) {
+        return $result;
     }
 
-    $info = json_decode(wp_remote_retrieve_body($response), true);
+    return (object) [
+        'name' => $info['name'] ?? 'ThreadSafe Connector',
+        'slug' => $info['slug'] ?? $args->slug,
+        'version' => $info['version'] ?? '',
+        'requires' => $info['requires'] ?? '',
+        'requires_php' => $info['requires_php'] ?? '',
+        'tested' => $info['tested'] ?? '',
+        'download_link' => $info['package'] ?? '',
+        'sections' => ['changelog' => $info['changelog'] ?? ''],
+    ];
+}
 
-    return is_array($info) ? $info : $update;
+/**
+ * Downloads an update of this plugin itself and hands it to WordPress only if it has the checksum that the update address names for it (filter
+ * `upgrader_pre_download`). An installation by hand and every other package are left to WordPress.
+ *
+ * @param mixed $reply     false as long as nobody else has downloaded the package
+ * @param mixed $package   the address of the package
+ * @param mixed $upgrader  the upgrader that asks
+ * @param mixed $hookExtra what is being updated
+ *
+ * @return mixed the file, an error, or `$reply`
+ */
+function verified_download(mixed $reply, mixed $package, mixed $upgrader, mixed $hookExtra = []): mixed
+{
+    if ($reply !== false || !is_array($hookExtra) || ($hookExtra['plugin'] ?? '') !== plugin_basename(THREADSAFE_CONNECTOR_FILE)) {
+        return $reply;
+    }
+    $info = update_info();
+    if ($info === null || ($info['package'] ?? null) !== $package || !is_string($info['sha256'] ?? null)) {
+        return new \WP_Error('threadsafe_checksum', 'The checksum of this update is not available. Check for updates again.');
+    }
+    $file = download_url($package, 300);
+    if (is_wp_error($file)) {
+        return $file;
+    }
+    if (!hash_equals(strtolower($info['sha256']), (string) hash_file('sha256', $file))) {
+        wp_delete_file($file);
+
+        return new \WP_Error('threadsafe_checksum', 'The downloaded file does not match its checksum.');
+    }
+
+    return $file;   // WordPress unpacks the file and deletes it afterwards
 }
 
 function activate(): void
