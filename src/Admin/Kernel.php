@@ -239,6 +239,7 @@ final class Kernel
         $update = new UpdateController($services);
         $router->add('POST', '/system/update/upload', $update->upload(...));
         $router->add('POST', '/system/update/check', $update->check(...));
+        $router->add('POST', '/system/update/fetch', $update->fetch(...));
         $router->add('POST', '/system/update/start', $update->start(...));
         $router->add('POST', '/system/update/tick', $update->tick(...));
         $router->add('POST', '/system/update/retry', $update->retry(...));

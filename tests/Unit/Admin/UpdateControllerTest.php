@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace ThreadSafe\Tests\Unit\Admin;
 
 use PHPUnit\Framework\TestCase;
+use ThreadSafe\Update\Fetch;
+use ThreadSafe\Update\NewestRelease;
 use ThreadSafe\Update\Signature;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use ThreadSafe\Admin\AdminStore;
@@ -63,11 +65,11 @@ final class UpdateControllerTest extends TestCase
     }
 
     /** @param list<string> $keys none: the installation of a fork, which asks for the SHA-256 */
-    private function controller(?string $home = null, array $keys = []): UpdateController
+    private function controller(?string $home = null, array $keys = [], ?Fetch $fetch = null): UpdateController
     {
         $mover = static fn (string $from, string $to): bool => copy($from, $to);
 
-        return new UpdateController(new Services($this->data, null, static fn (): Budget => new Budget(0.0)), $home ?? $this->home, $mover, $this->health, $keys);
+        return new UpdateController(new Services($this->data, null, static fn (): Budget => new Budget(0.0)), $home ?? $this->home, $mover, $this->health, $keys, $fetch);
     }
 
     /**
@@ -156,6 +158,62 @@ final class UpdateControllerTest extends TestCase
         file_put_contents("$file.sig", Signature::sign((string) hash_file('sha256', $file), $secret));
         $start();
         self::assertSame('finished', $this->tickToTheEnd($this->controller(null, [$public]))['status']);
+    }
+
+    #[RequiresPhpExtension('sodium')]
+    public function testTheNewerReleaseIsFetchedCheckedAndInstalled(): void
+    {
+        [$public, $secret] = $this->signingKey();
+        $package = $this->package('0.2.0');
+        $this->knownAsNewest('0.2.0');
+        $fetch = $this->github($package, Signature::sign((string) hash_file('sha256', $package), $secret));
+
+        $html = $this->controller(null, [$public])->section($this->context([], [], 'GET'));
+        self::assertStringContainsString('Get 0.2.0 and check it', $html);
+
+        $this->controller(null, [$public], $fetch)->fetch($this->context(['fetch_password' => self::PASSWORD]));
+
+        self::assertSame('finished', $this->tickToTheEnd($this->controller(null, [$public]))['status']);
+        self::assertSame('0.2.0', Home::readPointer($this->home)['release'] ?? null);
+        self::assertStringContainsString('update.fetched', (string) file_get_contents($this->data . '/audit.log'));
+    }
+
+    #[RequiresPhpExtension('sodium')]
+    public function testAFetchedPackageIsRefusedWithoutItsPasswordSignatureOrVersion(): void
+    {
+        [$public, $secret] = $this->signingKey();
+        [, $otherSecret] = $this->signingKey();
+        $package = $this->package('0.2.0');
+        $sum = (string) hash_file('sha256', $package);
+        $this->knownAsNewest('0.2.0');
+        $refused = function (Fetch $fetch, array $post) use ($public): void {
+            $this->controller(null, [$public], $fetch)->fetch($this->context($post));
+            self::assertSame([], glob($this->data . '/updates/*.zip') ?: []);
+            self::assertSame([], glob($this->data . '/runs/*') ?: []);
+        };
+        $confirmed = ['fetch_password' => self::PASSWORD];
+
+        $refused($this->github($package, Signature::sign($sum, $secret)), []);
+        $refused($this->github($package, Signature::sign($sum, $otherSecret)), $confirmed);
+        $older = $this->package('0.1.5', 'older');
+        $refused($this->github($older, Signature::sign((string) hash_file('sha256', $older), $secret)), $confirmed);
+    }
+
+    private function knownAsNewest(string $version): void
+    {
+        (new NewestRelease($this->data, static fn (): string => '{"tag_name": "v' . $version . '"}'))->ask(time());
+    }
+
+    /** What GitHub would answer: a redirect for each file, then the file. */
+    private function github(string $package, string $signature): Fetch
+    {
+        return new Fetch(static function (string $url) use ($package, $signature): array {
+            if (str_starts_with($url, 'https://github.com/')) {
+                return ['status' => 302, 'location' => 'https://objects.example/' . basename($url), 'body' => ''];
+            }
+
+            return ['status' => 200, 'location' => null, 'body' => str_ends_with($url, '.sig') ? $signature : (string) file_get_contents($package)];
+        });
     }
 
     /** @return array{string, non-empty-string} the public key in base64 and the secret key */

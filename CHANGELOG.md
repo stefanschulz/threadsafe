@@ -9,6 +9,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 ### Added
 
 - An installation says on the overview and on *System > Update* when a newer release exists. It asks GitHub once a day from the schedule trigger (setting `update.check`, on by default), or when you press *Check for a newer version*.
+- *System > Update* can download that release and its signature itself; it is used only if the signature fits, and switching to it stays a step of its own.
 
 ### Changed
 

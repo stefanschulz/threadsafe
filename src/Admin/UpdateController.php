@@ -18,7 +18,10 @@ use ThreadSafe\Engine\RunStatus;
 use ThreadSafe\Engine\RunStore;
 use ThreadSafe\Storage\SpaceCheck;
 use ThreadSafe\Update\Busy;
+use ThreadSafe\Install\InstallException;
+use ThreadSafe\Install\InstallPackage;
 use ThreadSafe\Update\Diagnosis;
+use ThreadSafe\Update\Fetch;
 use ThreadSafe\Update\HealthResult;
 use ThreadSafe\Update\HttpHealthCheck;
 use ThreadSafe\Update\NewestRelease;
@@ -55,7 +58,7 @@ final class UpdateController
      * @param (Closure(string, string, string): HealthResult)|null $health for tests: the health check; default: the request to the own address
      * @param list<string>|null $publicKeys for tests: default: the keys of the program
      */
-    public function __construct(private readonly Services $services, private readonly ?string $home = null, ?Closure $move = null, private readonly ?Closure $health = null, ?array $publicKeys = null)
+    public function __construct(private readonly Services $services, private readonly ?string $home = null, ?Closure $move = null, private readonly ?Closure $health = null, ?array $publicKeys = null, private readonly ?Fetch $fetch = null)
     {
         $this->move = $move ?? move_uploaded_file(...);
         $this->publicKeys = $publicKeys ?? ReleaseKeys::PUBLIC_KEYS;
@@ -235,9 +238,15 @@ final class UpdateController
     {
         $newest = new NewestRelease($this->services->data);
         $newer = $newest->newer();
+        $home = $this->home();
         $text = $newer !== null
             ? '<p class="flash warning"><strong>ThreadSafe ' . Html::e($newer) . ' is available.</strong> <a href="' . Html::e(NewestRelease::notes($newer)) . '" rel="noreferrer" target="_blank">What is new</a></p>'
             : '';
+        // the button only where what it fetches could be checked and installed
+        if ($newer !== null && $home !== null && $this->publicKeys !== [] && Signature::available() && NewestRelease::possible() && $this->latest() === null && is_writable($home)) {
+            $text .= View::form($context, '/system/update/fetch', '<p>ThreadSafe downloads the release from GitHub and uses it only if its signature fits.</p>'
+                . $this->confirmationFields($context, 'fetch_') . '<button type="submit">Get ' . Html::e($newer) . ' and check it</button>');
+        }
         if (!NewestRelease::possible()) {
             return $text . '<p class="hint">This PHP may not open addresses (allow_url_fopen is off), so ThreadSafe cannot look for a newer version.</p>';
         }
@@ -246,6 +255,54 @@ final class UpdateController
     }
 
     // ------------------------------------------------------------------------------------------------- actions
+
+    /**
+     * Downloads the newest release that is known, with its signature, and starts the update with it.
+     *
+     * @param array<string, string> $params
+     */
+    public function fetch(Context $context, array $params = []): Response
+    {
+        if (($refused = $this->unconfirmed($context, 'fetch_')) !== null) {
+            return $refused;
+        }
+        $version = (new NewestRelease($this->services->data))->newer();
+        if ($version === null || $this->publicKeys === []) {
+            return $this->back($context, 'error', 'There is nothing to fetch.');
+        }
+        if ($this->latest() !== null) {
+            return $this->back($context, 'error', 'An update is open already. Finish or give it up first.');
+        }
+        try {
+            $release = ($this->fetch ?? new Fetch())->release($version);
+        } catch (UpdateException $e) {
+            return $this->back($context, 'error', $e->getMessage());
+        }
+        if (!is_dir($this->updates()) && !@mkdir($this->updates(), 0700, true) && !is_dir($this->updates())) {
+            return $this->back($context, 'error', 'Cannot create the directory ' . $this->updates() . '.');
+        }
+        $target = $this->updates() . '/upload-' . bin2hex(random_bytes(6)) . '.zip';
+        if (file_put_contents($target, $release['package']) !== strlen($release['package'])) {
+            @unlink($target);
+
+            return $this->back($context, 'error', 'The package cannot be stored in ' . $this->updates() . '.');
+        }
+        @chmod($target, 0600);
+        // an older release is signed too: what arrived must be the version that was asked for
+        try {
+            $arrived = InstallPackage::open($target)->manifest->version;
+        } catch (InstallException) {
+            $arrived = null;
+        }
+        if ($arrived !== $version) {
+            @unlink($target);
+
+            return $this->back($context, 'error', 'What GitHub delivered is not version ' . $version . '. It was not used.');
+        }
+        $this->audit($context, 'update.fetched', ['version' => $version]);
+
+        return $this->begin($context, $target, substr($release['signature'], 0, self::SIGNATURE_LIMIT), true);
+    }
 
     /**
      * Asks GitHub now.

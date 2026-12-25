@@ -1,6 +1,6 @@
 # Phase 20 - Signed releases, and a hint that a newer one exists
 
-Status: **planned (2026-12-25, asked for by the owner). Work packages 0 (the spike, section 8), 1 (the signature), 2 (the check in the update), 3 (signing a release) and 4 (the hint, section 9) are done.** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
+Status: **planned (2026-12-25, asked for by the owner). Work packages 0 (the spike, section 8), 1 (the signature), 2 (the check in the update), 3 (signing a release), 4 (the hint) and 5 (fetching, section 9) are done.** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
 
 ## 1. Goal and why
 
@@ -137,3 +137,5 @@ One release was compared. A later difference of versions between the image and t
 **Work package 3, 2026-12-25.** The workflow creates the release as a draft and says so in its summary. `tools/sign-release.php` does the steps of 3.5; `--dry-run` sends nothing to GitHub and leaves the signature in `dist/sign/`. It was tried as a dry run with a throw-away key on the published 1.10.0: downloaded, built from the tag in the container, the same bytes, signed; a wrong passphrase stops it first. **Not tried until the first release after this:** the draft of the workflow, downloading from a draft, attaching the signature and publishing. Differs from the plan: a difference of the two packages is reported as such, without the list of files (both stay in `dist/sign/`); and `tools/test-release.php` checks the signature code and the keys of the built package, but installs no signed package - phase 7 of `run.sh` does that.
 
 **Work package 4, 2026-12-25.** `Update\NewestRelease` (`data/update-release.json`), the setting `update.check`, the question at the end of `TriggerService::work()` and of an idle `call()`, the button and the hint on *System > Update* and the hint on the overview; `NewestReleaseTest`. No test calls GitHub; the real request was made once by hand in the container and named 1.10.0. The stack tests were not run for this package.
+
+**Work package 5, 2026-12-25.** `Update\Fetch` and the action `fetch` of `Admin\UpdateController`; `FetchTest` and two cases in `UpdateControllerTest`. The download from GitHub was tried once by hand in the container with 1.10.0: the package arrived through the redirect; 1.10.0 has no `.sig`, so fetching a whole release can be seen only with the first signed one. Differs from the plan: the fetched package is stored as `data/updates/upload-....zip` like an uploaded one and the signature is not kept beside it.
