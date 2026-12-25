@@ -1,6 +1,6 @@
 # Phase 20 - Signed releases, and a hint that a newer one exists
 
-Status: **planned (2026-12-25, asked for by the owner). Nothing is built.** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
+Status: **planned (2026-12-25, asked for by the owner). Nothing is built; the spike (work package 0) is done (section 8).** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
 
 ## 1. Goal and why
 
@@ -56,7 +56,7 @@ The action is in the audit log (`update.fetched`).
 ### 3.5 Releasing
 
 1. The workflow creates the release **as a draft**, so that no installation hears of a version that the web interface would refuse.
-2. The maintainer runs `php tools/sign-release.php <private key> X.Y.Z`. It downloads the ZIP of the draft, **compares its files with a build made locally from the tag**, signs, attaches the `.sig` and publishes the release. A difference stops it.
+2. The maintainer runs `php tools/sign-release.php <private key> X.Y.Z`. It downloads the ZIP of the draft, **compares it byte for byte with a build made locally from the tag** (section 8), signs, attaches the `.sig` and publishes the release. A difference stops it.
 3. Without step 2 the release stays a draft. `AGENTS.md`, "Making a release", says so.
 
 The comparison is what gives the signature its meaning. Without it the maintainer would vouch for whatever GitHub hands back.
@@ -94,7 +94,7 @@ The first release with a public key is installed as before (the old program chec
 
 1. **The key is lost or leaks.** The spare (3.1). Both lost: the command line, or FTP.
 2. **A release is forgotten as a draft.** The workflow says in its summary that the release waits for the signature.
-3. **The local build differs without reason** and blocks signing. Package 0 comes first; if the autoloader cannot be made identical, the comparison names exactly which files it does not check, and why that is safe.
+3. **The local build differs without reason** and blocks signing (a new Composer or zlib version in the image or in the workflow). The tool then lists the files that differ and signs nothing; the image is brought up to date first.
 4. **The host cannot reach GitHub.** No hint, no button that works; uploading stays.
 5. **What the signature does not cover:** the maintainer's own machine and the repository. It protects the way from the signing to the installation.
 
@@ -114,3 +114,16 @@ The first release with a public key is installed as before (the old program chec
 | 3 | Is the release a draft until it is signed? | **Yes** |
 | 4 | A spare key from the start? | **Yes.** It costs one more key pair once |
 | 5 | Version | **1.11.0** |
+
+## 8. Findings of the spike
+
+**Work package 0, 2026-12-25: a local build of a tag is byte-identical to the workflow's.** `git archive v1.10.0` into an empty directory, then in the `tools` container (PHP 8.4.25, Composer 2.11.1): `composer install --no-dev` and `php tools/build-release.php --version=1.10.0` with `SOURCE_DATE_EPOCH` set to the time of the tagged commit. All eight files that `SHA256SUMS` lists have the same sums as the published release, the `vendor/` autoloader inside the ZIP included.
+
+For `tools/sign-release.php`:
+
+- Comparing the SHA-256 of the two ZIP files is enough; a comparison file by file is needed only to say what differs.
+- Build from `git archive` of the tag, not from the working tree: it has no uncommitted or untracked file and has the line endings of the repository.
+- The archive has no `.git`, so `SOURCE_DATE_EPOCH` must be given.
+- Build in the container. A build with a PHP on the Windows host was not tried.
+
+One release was compared. A later difference of versions between the image and the workflow shows as a refusal to sign (risk 3).
