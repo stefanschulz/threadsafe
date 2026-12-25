@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Changed
+
+- The update in the web interface installs only a signed package: upload `threadsafe-X.Y.Z.zip.sig` with it, or put it beside the package in `data/updates/`. The command `threadsafe update` takes the SHA-256 as before.
+
 ## [1.10.0] - 2026-12-25
 
 **Update notices for the connectors**: WordPress and Joomla can now tell you when there is a new ThreadSafe connector. **Connectors:** the WordPress plugin and the Joomla component have to be updated by hand once, so that they know where to ask; the PrestaShop module is unchanged. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8, and an update offered by the website, which does not serve the update files yet.

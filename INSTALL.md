@@ -89,8 +89,8 @@ Then as in section 3. The System page says "installed from a clone": update it w
 
 ## 5. Updating
 
-An installation made by the installer is updated from **System → Update**: download `threadsafe-X.Y.Z.zip` and note its SHA-256 from the
-release page, upload the file, type the SHA-256 and your password (and the code of the second factor, if it is on), and the update is checked, unpacked beside the running version and switched; if the new
+An installation made by the installer is updated from **System → Update**: download `threadsafe-X.Y.Z.zip` and `threadsafe-X.Y.Z.zip.sig`
+from the release page, upload both and type your password (and the code of the second factor, if it is on), and the update is checked, unpacked beside the running version and switched; if the new
 version does not start it is taken back by itself. The same works on the command line:
 
 ```bash

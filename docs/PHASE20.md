@@ -1,6 +1,6 @@
 # Phase 20 - Signed releases, and a hint that a newer one exists
 
-Status: **planned (2026-12-25, asked for by the owner). Work packages 0 (the spike, section 8) and 1 (the signature, section 9) are done.** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
+Status: **planned (2026-12-25, asked for by the owner). Work packages 0 (the spike, section 8), 1 (the signature) and 2 (the check in the update, section 9) are done. **No release can be made before work package 3**: it would have no signature.** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
 
 ## 1. Goal and why
 
@@ -131,3 +131,5 @@ One release was compared. A later difference of versions between the image and t
 ## 9. As built
 
 **Work package 1, 2026-12-25.** `Update\Signature` (sign and check), `Update\ReleaseKeys` (the list of public keys as a PHP constant; the owner made the key in use and the spare on 2026-12-25), `Build\SigningKey` (the encrypted file of a private key: Argon2id and XSalsa20-Poly1305), `tools/signing-key.php` (both key pairs at once, refuses the repository, existing files and a list that has keys) and `tools/lib-passphrase.php`; `tests/Unit/Update/SignatureTest.php`. Nothing uses the signature yet. The tool was tried in the container with piped input; the hidden input of a real terminal, on Windows through PowerShell, was not tried.
+
+**Work package 2, 2026-12-25.** The check is in `Admin\UpdateController`, not in `Update\UpdateRun`, which is unchanged: the controller checks the signature of the file's SHA-256 and hands that sum to the run, which hashes the file again, so what is unpacked is what was checked. An uploaded package that is refused is removed. The form has the file field for the `.sig` instead of the SHA-256; a package in `data/updates/` needs it beside it. `FreshHostTest` gives the installed program a public key of its own and signs what it uploads (phase 7 of `run.sh`, run alone: green); `UpdateControllerTest` has the cases with and without keys. Differs from the plan: `INSTALL.md`, `docs/WEB.md` and `CHANGELOG.md` are done here, not in package 6.

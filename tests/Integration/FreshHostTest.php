@@ -6,6 +6,7 @@ namespace ThreadSafe\Tests\Integration;
 
 use PHPUnit\Framework\Attributes\Group;
 use ThreadSafe\Archive\ZipReader;
+use ThreadSafe\Update\Signature;
 use ThreadSafe\Archive\ZipWriter;
 use ThreadSafe\Tests\Support\FreshHost;
 
@@ -17,6 +18,9 @@ use ThreadSafe\Tests\Support\FreshHost;
 #[Group('fresh')]
 final class FreshHostTest extends IntegrationTestCase
 {
+    /** @var non-empty-string */
+    private string $secretKey;
+
     private const string PASSWORD = 'a long password for the fresh host';
 
     private static string $releases = '';
@@ -97,6 +101,7 @@ final class FreshHostTest extends IntegrationTestCase
     private function installedAndLoggedIn(string $place = 'outside'): FreshHost
     {
         [$browser, $key] = $this->install($place);
+        $this->trustTheTestKey();
         $form = $browser->request('POST', '/index.php?route=/setup', ['key' => $key]);
         self::assertStringContainsString('The key from the installer is filled in', $form['body']);
         $done = $browser->request('POST', '/setup', ['key' => $key, 'password' => self::PASSWORD, 'repeat' => self::PASSWORD, 'plain' => '1']);
@@ -127,15 +132,43 @@ final class FreshHostTest extends IntegrationTestCase
     }
 
     /**
-     * Uploads a package with the checksum and returns the response.
+     * The private keys of the releases are not here: the installed program is given a public key of the test's own, so that the test
+     * can sign what it uploads.
+     */
+    private function trustTheTestKey(): void
+    {
+        $pair = sodium_crypto_sign_keypair();
+        $this->secretKey = sodium_crypto_sign_secretkey($pair);
+        $file = FreshHost::home() . '/releases/0.1.0/src/Update/ReleaseKeys.php';
+        if (!is_file($file)) {
+            return;
+        }
+        $public = base64_encode(sodium_crypto_sign_publickey($pair));
+        $source = preg_replace('/PUBLIC_KEYS = \[.*?\];/s', "PUBLIC_KEYS = ['$public'];", (string) file_get_contents($file), 1, $count);
+        self::assertSame(1, $count);
+        file_put_contents($file, $source);
+        FreshHost::ownedByTheWebServer($file);
+        // the web server may have the file in its opcache, which looks at the time of a file every two seconds
+        sleep(3);
+    }
+
+    /**
+     * Uploads a package with its signature and returns the response.
+     *
+     * @param string|null $signed the checksum that the signature is made for; default: that of the package
      *
      * @return array{status: int, headers: array<string, string>, body: string}
      */
-    private function upload(FreshHost $browser, string $package, ?string $sha = null): array
+    private function upload(FreshHost $browser, string $package, ?string $signed = null): array
     {
         $browser->get('/system?tab=update');
+        $signature = (string) tempnam(sys_get_temp_dir(), 'sig');
+        file_put_contents($signature, Signature::sign($signed ?? (string) hash_file('sha256', $package), $this->secretKey));
 
-        return $browser->interface('/system/update/upload', ['upload_password' => self::PASSWORD, 'sha256' => $sha ?? (string) hash_file('sha256', $package)], ['package' => [$package, basename($package)]]);
+        $answer = $browser->interface('/system/update/upload', ['upload_password' => self::PASSWORD], ['package' => [$package, basename($package)], 'signature' => [$signature, basename($package) . '.sig']]);
+        unlink($signature);
+
+        return $answer;
     }
 
     /**
@@ -338,20 +371,23 @@ final class FreshHostTest extends IntegrationTestCase
     {
         $browser = $this->installedAndLoggedIn();
         $good = $this->package('0.2.0');
+        $this->upload($browser, $good, str_repeat('a', 64));
+        self::assertStringContainsString('The signature does not fit this package', $browser->get('/system?tab=update')['body']);
+        self::assertSame('0.1.0', $this->pointer(), 'a signature of another file');
+
         $cases = [
-            'a wrong checksum' => [$good, str_repeat('a', 64), 'The checksum of the file is'],
-            'a file that is no package' => [self::$releases . '/garbage.zip', null, 'damaged'],
+            'a file that is no package' => [self::$releases . '/garbage.zip', 'damaged'],
             'a file changed after the build' => [$this->variant('0.2.0', 'tampered', static function (array &$files): void {
                 $files['LICENSE'] .= "\nchanged";
-            }, true), null, 'does not match its hash'],
+            }, true), 'does not match its hash'],
             'a host that cannot run it' => [$this->variant('0.2.0', 'toonew', static function (array &$files, array &$manifest): void {
                 $manifest['php'] = '99.0';
-            }), null, 'needs PHP 99.0 or newer'],
+            }), 'needs PHP 99.0 or newer'],
         ];
         file_put_contents(self::$releases . '/garbage.zip', 'this is not a zip archive');
 
-        foreach ($cases as $what => [$package, $sha, $message]) {
-            $this->upload($browser, $package, $sha);
+        foreach ($cases as $what => [$package, $message]) {
+            $this->upload($browser, $package);
             $answer = $this->ticksToTheEnd($browser);
             self::assertSame('failed', $answer['status'], $what);
             self::assertStringContainsString($message, (string) $answer['error'], $what);

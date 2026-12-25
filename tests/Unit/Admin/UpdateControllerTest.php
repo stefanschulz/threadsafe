@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace ThreadSafe\Tests\Unit\Admin;
 
 use PHPUnit\Framework\TestCase;
+use ThreadSafe\Update\Signature;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use ThreadSafe\Admin\AdminStore;
 use ThreadSafe\Admin\Context;
 use ThreadSafe\Auth\Totp;
@@ -60,11 +62,12 @@ final class UpdateControllerTest extends TestCase
         $this->cleanUpTempDirectories();
     }
 
-    private function controller(?string $home = null): UpdateController
+    /** @param list<string> $keys none: the installation of a fork, which asks for the SHA-256 */
+    private function controller(?string $home = null, array $keys = []): UpdateController
     {
         $mover = static fn (string $from, string $to): bool => copy($from, $to);
 
-        return new UpdateController(new Services($this->data, null, static fn (): Budget => new Budget(0.0)), $home ?? $this->home, $mover, $this->health);
+        return new UpdateController(new Services($this->data, null, static fn (): Budget => new Budget(0.0)), $home ?? $this->home, $mover, $this->health, $keys);
     }
 
     /**
@@ -95,6 +98,84 @@ final class UpdateControllerTest extends TestCase
         }
 
         return $answer;
+    }
+
+    #[RequiresPhpExtension('sodium')]
+    public function testASignedBuildAsksForTheSignatureInsteadOfTheChecksum(): void
+    {
+        [$public] = $this->signingKey();
+        mkdir($this->data . '/updates', 0700, true);
+        copy($this->package('0.2.0'), $this->data . '/updates/threadsafe-0.2.0.zip');
+
+        $html = $this->controller(null, [$public])->section($this->context([], [], 'GET'));
+
+        self::assertStringContainsString('name="signature"', $html);
+        self::assertStringNotContainsString('name="sha256"', $html);
+    }
+
+    #[RequiresPhpExtension('sodium')]
+    public function testASignedPackageIsInstalled(): void
+    {
+        [$public, $secret] = $this->signingKey();
+        $package = $this->package('0.2.0');
+
+        $this->uploadSigned($package, Signature::sign((string) hash_file('sha256', $package), $secret), [$public]);
+        $last = $this->tickToTheEnd($this->controller(null, [$public]));
+
+        self::assertSame('finished', $last['status']);
+        self::assertSame('0.2.0', Home::readPointer($this->home)['release'] ?? null);
+    }
+
+    #[RequiresPhpExtension('sodium')]
+    public function testAWrongOrMissingSignatureRefusesTheUpload(): void
+    {
+        [$public] = $this->signingKey();
+        [, $otherSecret] = $this->signingKey();
+        $package = $this->package('0.2.0');
+
+        $this->uploadSigned($package, Signature::sign((string) hash_file('sha256', $package), $otherSecret), [$public]);
+        $this->uploadSigned($package, null, [$public]);
+
+        self::assertSame([], glob($this->data . '/updates/*.zip') ?: [], 'what is refused is not kept');
+        self::assertSame([], glob($this->data . '/runs/*') ?: []);
+    }
+
+    #[RequiresPhpExtension('sodium')]
+    public function testAPackageOnTheServerNeedsItsSignatureBesideIt(): void
+    {
+        [$public, $secret] = $this->signingKey();
+        mkdir($this->data . '/updates', 0700, true);
+        $file = $this->data . '/updates/threadsafe-0.2.0.zip';
+        copy($this->package('0.2.0'), $file);
+        $start = fn () => $this->controller(null, [$public])->start($this->context(['start_password' => self::PASSWORD, 'file' => 'threadsafe-0.2.0.zip']));
+
+        $start();
+        self::assertSame([], glob($this->data . '/runs/*') ?: [], 'without the .sig file nothing starts');
+        self::assertFileExists($file, 'a file that was put there is not removed');
+
+        file_put_contents("$file.sig", Signature::sign((string) hash_file('sha256', $file), $secret));
+        $start();
+        self::assertSame('finished', $this->tickToTheEnd($this->controller(null, [$public]))['status']);
+    }
+
+    /** @return array{string, non-empty-string} the public key in base64 and the secret key */
+    private function signingKey(): array
+    {
+        $pair = sodium_crypto_sign_keypair();
+
+        return [base64_encode(sodium_crypto_sign_publickey($pair)), sodium_crypto_sign_secretkey($pair)];
+    }
+
+    /** @param list<string> $keys */
+    private function uploadSigned(string $package, ?string $signature, array $keys): void
+    {
+        $files = ['package' => ['name' => 'threadsafe-0.2.0.zip', 'tmp_name' => $package, 'size' => (int) filesize($package), 'error' => UPLOAD_ERR_OK]];
+        if ($signature !== null) {
+            $file = $this->base . '/upload.sig';
+            file_put_contents($file, $signature);
+            $files['signature'] = ['name' => 'threadsafe-0.2.0.zip.sig', 'tmp_name' => $file, 'size' => strlen($signature), 'error' => UPLOAD_ERR_OK];
+        }
+        $this->controller(null, $keys)->upload($this->context(['upload_password' => self::PASSWORD], $files));
     }
 
     public function testWithoutThePasswordNothingIsUploadedStartedOrRolledBack(): void

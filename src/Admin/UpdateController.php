@@ -21,8 +21,10 @@ use ThreadSafe\Update\Busy;
 use ThreadSafe\Update\Diagnosis;
 use ThreadSafe\Update\HealthResult;
 use ThreadSafe\Update\HttpHealthCheck;
+use ThreadSafe\Update\ReleaseKeys;
 use ThreadSafe\Update\Releases;
 use ThreadSafe\Update\Rollback;
+use ThreadSafe\Update\Signature;
 use ThreadSafe\Update\UpdateException;
 use ThreadSafe\Update\UpdateRun;
 use ThreadSafe\Web\Html;
@@ -38,17 +40,24 @@ final class UpdateController
 {
     public const int UPLOAD_LIMIT = 33554432;
 
+    private const int SIGNATURE_LIMIT = 1000;
+
     /** @var Closure(string, string): bool moves an uploaded file to where it is kept */
     private readonly Closure $move;
+
+    /** @var list<string> the keys that a package must be signed with; none: the SHA-256 is asked for instead */
+    private readonly array $publicKeys;
 
     /**
      * @param string|null                 $home    the home of the installation; default: the one the program runs in (null in a clone)
      * @param Closure(string, string): bool|null $move for tests: moves an uploaded file; default: move_uploaded_file
      * @param (Closure(string, string, string): HealthResult)|null $health for tests: the health check; default: the request to the own address
+     * @param list<string>|null $publicKeys for tests: default: the keys of the program
      */
-    public function __construct(private readonly Services $services, private readonly ?string $home = null, ?Closure $move = null, private readonly ?Closure $health = null)
+    public function __construct(private readonly Services $services, private readonly ?string $home = null, ?Closure $move = null, private readonly ?Closure $health = null, ?array $publicKeys = null)
     {
         $this->move = $move ?? move_uploaded_file(...);
+        $this->publicKeys = $publicKeys ?? ReleaseKeys::PUBLIC_KEYS;
     }
 
     private function home(): ?string
@@ -89,20 +98,26 @@ final class UpdateController
             $html .= '<p class="flash warning">' . Html::e($busy) . ' An update waits until nothing runs.</p>';
         }
 
-        $html .= '<section class="block"><h3>Update from a package</h3><p>Download <code>threadsafe-X.Y.Z.zip</code> and note its SHA-256 from the release page (<code>SHA256SUMS</code>). ThreadSafe makes no request to find a new version, and installs nothing unless the checksum you give is the one of the file. It changes nothing before the package is checked, and goes back by itself if the new version does not start.</p>'
+        $signed = $this->publicKeys !== [];
+        $html .= '<section class="block"><h3>Update from a package</h3><p>' . ($signed
+                ? 'Download <code>threadsafe-X.Y.Z.zip</code> and its signature <code>threadsafe-X.Y.Z.zip.sig</code> from the release page. ThreadSafe makes no request to find a new version, and installs nothing that its maintainer has not signed.'
+                : 'Download <code>threadsafe-X.Y.Z.zip</code> and note its SHA-256 from the release page (<code>SHA256SUMS</code>). ThreadSafe makes no request to find a new version, and installs nothing unless the checksum you give is the one of the file.')
+            . ' It changes nothing before the package is checked, and goes back by itself if the new version does not start.</p>'
             . '<form method="post" enctype="multipart/form-data" action="' . Html::e($context->urls->to('/system/update/upload')) . '"><input type="hidden" name="' . Csrf::FIELD . '" value="' . Html::e($context->csrf()) . '">'
             . '<input type="hidden" name="MAX_FILE_SIZE" value="' . self::UPLOAD_LIMIT . '">'
             . View::field('package', 'Package (threadsafe-X.Y.Z.zip)', 'file', '', ['required' => 'required', 'accept' => '.zip'])
-            . View::field('sha256', 'SHA-256 of the package', 'text', '', ['required' => 'required', 'autocomplete' => 'off', 'spellcheck' => 'false', 'pattern' => '[0-9A-Fa-f]{64}'], 'The 64 characters from the release page.')
+            . ($signed
+                ? View::field('signature', 'Its signature (threadsafe-X.Y.Z.zip.sig)', 'file', '', ['required' => 'required', 'accept' => '.sig'])
+                : View::field('sha256', 'SHA-256 of the package', 'text', '', ['required' => 'required', 'autocomplete' => 'off', 'spellcheck' => 'false', 'pattern' => '[0-9A-Fa-f]{64}'], 'The 64 characters from the release page.'))
             . $this->options()
             . $this->confirmationFields($context, 'upload_')
             . '<button type="submit">Upload and check</button></form></section>';
 
         $waiting = glob($this->updates() . '/*.zip') ?: [];
         if ($waiting !== []) {
-            $html .= '<section class="block"><h3>A package that is on the server already</h3><p>For a package larger than the upload limit of the host, or put there by FTP: <code>' . Html::e($this->updates()) . '</code>.</p>'
+            $html .= '<section class="block"><h3>A package that is on the server already</h3><p>For a package larger than the upload limit of the host, or put there by FTP: <code>' . Html::e($this->updates()) . '</code>.' . ($signed ? ' Put its <code>.sig</code> file beside it.' : '') . '</p>'
                 . View::form($context, '/system/update/start', View::select('file', 'File', array_combine(array_map('basename', $waiting), array_map(static fn (string $p): string => basename($p) . ' (' . SpaceCheck::format((int) filesize($p)) . ')', $waiting)), basename($waiting[0]))
-                    . View::field('sha256', 'SHA-256 of the package', 'text', '', ['required' => 'required', 'autocomplete' => 'off', 'spellcheck' => 'false'])
+                    . ($signed ? '' : View::field('sha256', 'SHA-256 of the package', 'text', '', ['required' => 'required', 'autocomplete' => 'off', 'spellcheck' => 'false']))
                     . $this->options() . $this->confirmationFields($context, 'start_') . '<button type="submit">Check and update</button>') . '</section>';
         } else {
             $html .= '<p class="hint">A package larger than the upload limit of this host (' . Html::e((string) ini_get('upload_max_filesize')) . ') can be put into <code>' . Html::e($this->updates()) . '</code> by FTP; it is then offered here.</p>';
@@ -230,6 +245,14 @@ final class UpdateController
         if ($file['size'] > self::UPLOAD_LIMIT) {
             return $this->back($context, 'error', 'The file is larger than ' . SpaceCheck::format(self::UPLOAD_LIMIT) . '; put it into ' . $this->updates() . ' by FTP.');
         }
+        $signature = null;
+        if ($this->publicKeys !== []) {
+            $sig = $context->request->files['signature'] ?? null;
+            if ($sig === null || $sig['error'] !== UPLOAD_ERR_OK) {
+                return $this->back($context, 'error', 'The signature is missing: the file of the release whose name ends in .zip.sig.');
+            }
+            $signature = (string) @file_get_contents($sig['tmp_name'], false, null, 0, self::SIGNATURE_LIMIT);
+        }
         if (!is_dir($this->updates()) && !@mkdir($this->updates(), 0700, true) && !is_dir($this->updates())) {
             return $this->back($context, 'error', 'Cannot create the directory ' . $this->updates() . '.');
         }
@@ -239,7 +262,7 @@ final class UpdateController
         }
         @chmod($target, 0600);
 
-        return $this->begin($context, $target);
+        return $this->begin($context, $target, $signature, true);
     }
 
     /**
@@ -259,7 +282,11 @@ final class UpdateController
         return $this->begin($context, $path);
     }
 
-    private function begin(Context $context, string $path): Response
+    /**
+     * @param string|null $signature what was uploaded with the package; null: the `.sig` file beside it
+     * @param bool $remove whether a package that is refused here is removed again
+     */
+    private function begin(Context $context, string $path, ?string $signature = null, bool $remove = false): Response
     {
         $home = $this->home();
         if ($home === null) {
@@ -269,11 +296,31 @@ final class UpdateController
             return $this->back($context, 'error', 'An update is open already. Finish or give it up first.');
         }
         $request = $context->request;
+        if ($this->publicKeys === []) {
+            $sha256 = (string) $request->post('sha256');
+        } else {
+            $sha256 = (string) hash_file('sha256', $path);
+            $signature ??= (string) @file_get_contents("$path.sig", false, null, 0, self::SIGNATURE_LIMIT);
+            $refused = match (true) {
+                !Signature::available() => 'This PHP has no sodium extension and cannot check a signature. Use the command threadsafe update.',
+                $signature === '' => 'The signature is missing: put the file ' . basename($path) . '.sig beside the package.',
+                !Signature::fits($sha256, $signature, $this->publicKeys) => 'The signature does not fit this package. It was not used; nothing was changed.',
+                default => null,
+            };
+            if ($refused !== null) {
+                if ($remove) {
+                    @unlink($path);
+                }
+
+                return $this->back($context, 'error', $refused);
+            }
+        }
+        // the run hashes the file again and compares: what is unpacked is what was checked here
         $task = new UpdateRun();
         try {
             $run = $this->store()->create($task->id(), $task->initialState([
                 'file' => $path,
-                'sha256' => (string) $request->post('sha256'),
+                'sha256' => $sha256,
                 'home' => $home,
                 'data' => $this->services->data,
                 'allowDowngrade' => $request->post('downgrade') === '1',
