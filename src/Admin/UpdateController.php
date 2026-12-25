@@ -239,19 +239,20 @@ final class UpdateController
         $newest = new NewestRelease($this->services->data);
         $newer = $newest->newer();
         $home = $this->home();
-        $text = $newer !== null
+        $text = '<section class="block"><h3>A newer release</h3>';
+        $text .= $newer !== null
             ? '<p class="flash warning"><strong>ThreadSafe ' . Html::e($newer) . ' is available.</strong> <a href="' . Html::e(NewestRelease::notes($newer)) . '" rel="noreferrer" target="_blank">What is new</a></p>'
-            : '';
+            : '<p class="hint">No newer release is known.</p>';
         // the button only where what it fetches could be checked and installed
         if ($newer !== null && $home !== null && $this->publicKeys !== [] && Signature::available() && NewestRelease::possible() && $this->latest() === null && is_writable($home)) {
             $text .= View::form($context, '/system/update/fetch', '<p>ThreadSafe downloads the release from GitHub and uses it only if its signature fits.</p>'
                 . $this->confirmationFields($context, 'fetch_') . '<button type="submit">Get ' . Html::e($newer) . ' and check it</button>');
         }
         if (!NewestRelease::possible()) {
-            return $text . '<p class="hint">This PHP may not open addresses (allow_url_fopen is off), so ThreadSafe cannot look for a newer version.</p>';
+            return $text . '<p class="hint">This PHP may not open addresses (allow_url_fopen is off), so ThreadSafe cannot look for a newer version.</p></section>';
         }
 
-        return $text . View::form($context, '/system/update/check', '<button type="submit">Check for a newer version</button>');
+        return $text . '<div class="actions">' . View::form($context, '/system/update/check', '<button type="submit" class="secondary">Check for a newer version</button>', 'inline') . '</div></section>';
     }
 
     // ------------------------------------------------------------------------------------------------- actions

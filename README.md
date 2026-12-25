@@ -57,7 +57,7 @@ Passwords are never options of a command, only `--...-file` or the environment. 
 
 **Using ThreadSafe**
 
-- [INSTALL.md](INSTALL.md): installing and updating
+- [INSTALL.md](INSTALL.md): installing and updating (releases are signed; an installation says when a newer one exists and can fetch it)
 - [docs/WEB.md](docs/WEB.md): the web interface
 - [docs/BACKUP.md](docs/BACKUP.md): profiles, backup commands, the archive, taking a backup apart by hand, `threadsafe-backup.php` for a site without ThreadSafe
 - [docs/RESTORE.md](docs/RESTORE.md): restoring with the wizard or the command, checks, limits

@@ -281,7 +281,7 @@ The page has seven **sections**, side by side under the title; one is shown at a
 
 **Settings** - the form of the next chapter (after saving you come back to it).
 
-**Update** - for an installation from a release (made by the installer, `threadsafe-install.php`): the installed version, the upload of a newer package with the SHA-256 from its release page, the update in steps with a progress bar, and a button that goes back to the previous release. See the next chapter. An installation from a clone is told to use `git pull` and `composer install`.
+**Update** - for an installation from a release (made by the installer, `threadsafe-install.php`): the installed version, a hint when a newer release exists, a button that fetches it, the upload of a signed package, the update in steps with a progress bar, and a button that goes back to the previous release. See the next chapter. An installation from a clone is told to use `git pull` and `composer install`.
 
 **Activity** - the audit log, the last 50 events; the button *See more* under the last five events on the dashboard leads straight to it (`/system?tab=activity`).
 

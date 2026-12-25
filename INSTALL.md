@@ -91,7 +91,11 @@ Then as in section 3. The System page says "installed from a clone": update it w
 
 An installation made by the installer is updated from **System → Update**: download `threadsafe-X.Y.Z.zip` and `threadsafe-X.Y.Z.zip.sig`
 from the release page, upload both and type your password (and the code of the second factor, if it is on), and the update is checked, unpacked beside the running version and switched; if the new
-version does not start it is taken back by itself. The same works on the command line:
+version does not start it is taken back by itself.
+
+The overview and **System → Update** say when a newer release exists (the schedule trigger asks GitHub once a day; the setting `update.check` switches that off), and that page can download it with its signature for you. Nothing is installed by itself.
+
+The same works on the command line, with the SHA-256 from `SHA256SUMS` instead of the signature:
 
 ```bash
 php /path/to/threadsafe/bin/threadsafe update threadsafe-X.Y.Z.zip --sha256=<hash> --url=https://your-site.example/

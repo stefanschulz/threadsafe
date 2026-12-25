@@ -80,6 +80,8 @@ The checks of `Admin\SystemChecks` (PHP, extensions, the data directory, https, 
 
 ### 3.5 The update from the web interface
 
+**Since phase 20** ([PHASE20.md](PHASE20.md)) the web interface asks for a signature instead of the typed SHA-256, says when a newer release exists and can fetch it. What follows is the design of phase 7.
+
 A new section **Update** of the System page (`Admin\Tabs`, which the System page and the page of a profile already use, serves it) and the same service for the command line (`threadsafe update <package> --sha256=...`).
 
 1. **What it shows:** the installed version and the layout; whether an update is possible (a release layout, `<home>` writable, no backup running); the previous release (for the roll-back); the link to the releases page. It makes **no call to GitHub** (decision 2).
