@@ -1,6 +1,6 @@
 # Phase 20 - Signed releases, and a hint that a newer one exists
 
-Status: **planned (2026-12-25, asked for by the owner). Nothing is built; the spike (work package 0) is done (section 8).** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
+Status: **planned (2026-12-25, asked for by the owner). Work packages 0 (the spike, section 8) and 1 (the signature, section 9) are done.** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
 
 ## 1. Goal and why
 
@@ -127,3 +127,7 @@ For `tools/sign-release.php`:
 - Build in the container. A build with a PHP on the Windows host was not tried.
 
 One release was compared. A later difference of versions between the image and the workflow shows as a refusal to sign (risk 3).
+
+## 9. As built
+
+**Work package 1, 2026-12-25.** `Update\Signature` (sign and check), `Update\ReleaseKeys` (the list of public keys as a PHP constant; the owner made the key in use and the spare on 2026-12-25), `Build\SigningKey` (the encrypted file of a private key: Argon2id and XSalsa20-Poly1305), `tools/signing-key.php` (both key pairs at once, refuses the repository, existing files and a list that has keys) and `tools/lib-passphrase.php`; `tests/Unit/Update/SignatureTest.php`. Nothing uses the signature yet. The tool was tried in the container with piped input; the hidden input of a real terminal, on Windows through PowerShell, was not tried.
