@@ -131,7 +131,11 @@ try {
     $componentPath = rtrim($output, '/') . '/' . $componentName;
     (new ConnectorBuilder($root, 'joomla'))->write($componentPath, $backupPath, $version, $epoch);
 
-    $sums = ReleaseBuilder::checksums([ReleaseBuilder::packageName($version) => $zipPath, 'threadsafe-install.php' => $installPath, 'threadsafe-restore.php' => $restorePath, 'threadsafe-backup.php' => $backupPath, ConnectorBuilder::packageName($version) => $connectorPath, $moduleName => $modulePath, $componentName => $componentPath]);
+    // what the website of the project reads to offer the packages and the updates of the connectors
+    $extendantPath = rtrim($output, '/') . '/extendant.json';
+    file_put_contents($extendantPath, ConnectorBuilder::extendantManifest($version));
+
+    $sums = ReleaseBuilder::checksums(['extendant.json' => $extendantPath, ReleaseBuilder::packageName($version) => $zipPath, 'threadsafe-install.php' => $installPath, 'threadsafe-restore.php' => $restorePath, 'threadsafe-backup.php' => $backupPath, ConnectorBuilder::packageName($version) => $connectorPath, $moduleName => $modulePath, $componentName => $componentPath]);
     file_put_contents(rtrim($output, '/') . '/SHA256SUMS', $sums);
 } catch (RuntimeException $e) {
     fwrite(STDERR, 'error: ' . $e->getMessage() . "\n");

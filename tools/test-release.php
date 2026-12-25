@@ -64,7 +64,7 @@ $component = "threadsafe-connector-joomla-$version.zip";
 echo "PHP " . PHP_VERSION . ", release files in $dir, version $version\n\n";
 
 // ---------------------------------------------------------------------------------------------------- the files and their checksums
-foreach ([$package, 'threadsafe-install.php', 'threadsafe-restore.php', 'threadsafe-backup.php', $connector, $module, $component, 'SHA256SUMS'] as $name) {
+foreach ([$package, 'threadsafe-install.php', 'threadsafe-restore.php', 'threadsafe-backup.php', $connector, $module, $component, 'extendant.json', 'SHA256SUMS'] as $name) {
     $check("$name is there", is_file("$dir/$name"));
 }
 if ($failures !== []) {
@@ -76,9 +76,13 @@ foreach (file("$dir/SHA256SUMS", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) 
         $listed[$m[2]] = $m[1];
     }
 }
-foreach ([$package, 'threadsafe-install.php', 'threadsafe-restore.php', 'threadsafe-backup.php', $connector, $module, $component] as $name) {
+foreach ([$package, 'threadsafe-install.php', 'threadsafe-restore.php', 'threadsafe-backup.php', $connector, $module, $component, 'extendant.json'] as $name) {
     $check("SHA256SUMS lists $name with its checksum", ($listed[$name] ?? '') === hash_file('sha256', "$dir/$name"));
 }
+
+$extendant = json_decode((string) file_get_contents("$dir/extendant.json"), true);
+$listedPackages = is_array($extendant) ? array_column($extendant['packages'] ?? [], 'version', 'zip') : [];
+$check('extendant.json lists the three connectors with the version of the release', $listedPackages === [$component => $version, $connector => $version, $module => $version]);
 
 // ---------------------------------------------------------------------------------------------------- unzip opens the package and the installer
 $haveUnzip = $run('command -v unzip')[1] !== '';

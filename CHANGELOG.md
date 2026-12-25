@@ -6,6 +6,11 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Added
+
+- **The connectors report new versions.** The WordPress plugin and the Joomla component name an update address on `www.the-loom.de`, which their CMS asks by itself; a connector that is installed today has to be replaced by hand once. The address answers once the website offers the packages. The PrestaShop module is unchanged.
+- A release carries `extendant.json`, the list of its connector packages for that website.
+
 ## [1.9.1] - 2026-12-24
 
 **A simpler login**: the page before the login asks for your password and nothing else. **Connectors:** unchanged, no update needed. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8.

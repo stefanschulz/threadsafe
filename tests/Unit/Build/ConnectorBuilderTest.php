@@ -180,4 +180,29 @@ final class ConnectorBuilderTest extends TestCase
 
         (new ConnectorBuilder(dirname(__DIR__, 3)))->write($this->directory . '/x.zip', $this->directory . '/none.php', '1.1.0', 1);
     }
+
+    public function testExtendantJsonNamesEveryConnectorWithTheVersionOfTheRelease(): void
+    {
+        $manifest = json_decode(ConnectorBuilder::extendantManifest('1.10.0'), true, 8, JSON_THROW_ON_ERROR);
+
+        self::assertSame(['download', 'threadsafe', 'ThreadSafe'], [$manifest['type'], $manifest['element'], $manifest['name']]);
+        self::assertSame([
+            ['type' => 'joomla', 'element' => 'com_threadsafeconnector', 'version' => '1.10.0', 'zip' => 'threadsafe-connector-joomla-1.10.0.zip', 'targetplatform' => '(5\.4|6\.[0-9]+).*'],
+            ['type' => 'wordpress', 'element' => 'threadsafe-connector', 'version' => '1.10.0', 'zip' => 'threadsafe-connector-wordpress-1.10.0.zip'],
+            ['type' => 'prestashop', 'element' => 'threadsafeconnector', 'version' => '1.10.0', 'zip' => 'threadsafe-connector-prestashop-1.10.0.zip'],
+        ], $manifest['packages']);
+        self::assertSame(1, preg_match('/^' . $manifest['packages'][0]['targetplatform'] . '$/', '5.4'));
+        self::assertSame(1, preg_match('/^' . $manifest['packages'][0]['targetplatform'] . '$/', '6.1'));
+        self::assertSame(0, preg_match('/^' . $manifest['packages'][0]['targetplatform'] . '$/', '5.3'));
+    }
+
+    /** The addresses are fixed for good: an installed connector asks there. */
+    public function testTheConnectorsNameTheAddressOfTheirUpdates(): void
+    {
+        $root = dirname(__DIR__, 3) . '/satellites/';
+
+        self::assertStringContainsString('https://www.the-loom.de/extensions/threadsafe/joomla/update.xml</server>', (string) file_get_contents($root . 'joomla/com_threadsafeconnector/com_threadsafeconnector.xml'));
+        self::assertStringContainsString(' * Update URI:        https://www.the-loom.de/extensions/threadsafe/wordpress/', (string) file_get_contents($root . 'wordpress/threadsafe-connector/threadsafe-connector.php'));
+        self::assertStringContainsString("'https://www.the-loom.de/extensions/threadsafe/wordpress/update.json'", (string) file_get_contents($root . 'wordpress/threadsafe-connector/includes/plugin.php'));
+    }
 }

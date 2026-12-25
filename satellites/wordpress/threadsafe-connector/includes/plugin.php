@@ -28,6 +28,9 @@ const FAILURE = 'threadsafe_connector_failure';
 /** Set by the activation, until the notice with the way to the settings was shown once. */
 const WELCOME = 'threadsafe_connector_welcome';
 
+/** Where WordPress learns of a new version (the header `Update URI` of the plugin names the same place); the address never changes. */
+const UPDATES = 'https://www.the-loom.de/extensions/threadsafe/wordpress/update.json';
+
 /** The directory of the plugin. */
 function directory(): string
 {
@@ -130,6 +133,32 @@ function show_welcome(): void
     delete_option(WELCOME);
     echo '<div class="notice notice-info is-dismissible"><p><strong>ThreadSafe Connector</strong> is switched on. Set it up and pair it with your ThreadSafe: '
         . settings_link('Settings > ThreadSafe') . '</p></div>';
+}
+
+/**
+ * The answer to the question of WordPress whether there is a new version (filter `update_plugins_www.the-loom.de`). Whatever goes wrong, what WordPress
+ * had stays: no answer means no update.
+ *
+ * @param mixed                $update what WordPress had so far
+ * @param array<string, mixed> $data   the header of the plugin that is asked about
+ * @param string               $file   that plugin, as `directory/file.php`
+ *
+ * @return mixed
+ */
+function check_update(mixed $update, array $data, string $file): mixed
+{
+    if ($file !== plugin_basename(THREADSAFE_CONNECTOR_FILE)) {
+        return $update;
+    }
+
+    $response = wp_remote_get(UPDATES);
+    if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+        return $update;
+    }
+
+    $info = json_decode(wp_remote_retrieve_body($response), true);
+
+    return is_array($info) ? $info : $update;
 }
 
 function activate(): void

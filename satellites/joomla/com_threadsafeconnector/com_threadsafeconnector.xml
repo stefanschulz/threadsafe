@@ -20,4 +20,8 @@
             <folder>includes</folder>
         </files>
     </administration>
+    <!-- where Joomla looks for a new version (the-loom.de lists the packages of a release, extendant.json); the address never changes -->
+    <updateservers>
+        <server type="extension" priority="1" name="ThreadSafe Connector">https://www.the-loom.de/extensions/threadsafe/joomla/update.xml</server>
+    </updateservers>
 </extension>

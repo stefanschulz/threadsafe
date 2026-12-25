@@ -35,9 +35,9 @@ final class ConnectorBuilder
      * the pattern of the line that holds the version (the groups around the version stay as they are) and the start of the name of the package.
      */
     private const array KINDS = [
-        'wordpress' => ['directory' => 'threadsafe-connector', 'main' => 'threadsafe-connector.php', 'version' => '/^( \* Version:\h+)\S+()/m', 'package' => 'threadsafe-connector-wordpress-'],
-        'prestashop' => ['directory' => 'threadsafeconnector', 'main' => 'threadsafeconnector.php', 'version' => '/(\$this->version = \')[^\']+(\';)/', 'package' => 'threadsafe-connector-prestashop-'],
-        'joomla' => ['directory' => 'com_threadsafeconnector', 'main' => 'com_threadsafeconnector.xml', 'version' => '~(<version>)[^<]+(</version>)~', 'package' => 'threadsafe-connector-joomla-', 'top' => '', 'tool' => 'site/'],
+        'wordpress' => ['directory' => 'threadsafe-connector', 'main' => 'threadsafe-connector.php', 'version' => '/^( \* Version:\h+)\S+()/m', 'package' => 'threadsafe-connector-wordpress-', 'element' => 'threadsafe-connector'],
+        'prestashop' => ['directory' => 'threadsafeconnector', 'main' => 'threadsafeconnector.php', 'version' => '/(\$this->version = \')[^\']+(\';)/', 'package' => 'threadsafe-connector-prestashop-', 'element' => 'threadsafeconnector'],
+        'joomla' => ['directory' => 'com_threadsafeconnector', 'main' => 'com_threadsafeconnector.xml', 'version' => '~(<version>)[^<]+(</version>)~', 'package' => 'threadsafe-connector-joomla-', 'top' => '', 'tool' => 'site/', 'element' => 'com_threadsafeconnector', 'targetplatform' => '(5\\.4|6\\.[0-9]+).*'],
     ];
 
     private readonly string $source;
@@ -73,6 +73,30 @@ final class ConnectorBuilder
     public static function packageName(string $version, string $kind = 'wordpress'): string
     {
         return (self::KINDS[$kind]['package'] ?? throw new RuntimeException("There is no satellite of the kind \"$kind\".")) . $version . '.zip';
+    }
+
+    /**
+     * `extendant.json`, the file of a release that tells the website of the project which packages the release holds: the connector of each CMS with
+     * its version (the one of the release) and the name of its ZIP. The website makes the update files of the CMS from it (`update.xml`,
+     * `update.json`), whose addresses the connectors carry.
+     *
+     * @throws RuntimeException the version is not valid
+     */
+    public static function extendantManifest(string $version): string
+    {
+        if (!Version::isValid($version)) {
+            throw new RuntimeException("\"$version\" is not a valid version.");
+        }
+        $packages = [];
+        foreach (['joomla', 'wordpress', 'prestashop'] as $kind) {
+            $package = ['type' => $kind, 'element' => self::KINDS[$kind]['element'], 'version' => $version, 'zip' => self::packageName($version, $kind)];
+            if (isset(self::KINDS[$kind]['targetplatform'])) {
+                $package['targetplatform'] = self::KINDS[$kind]['targetplatform'];
+            }
+            $packages[] = $package;
+        }
+
+        return json_encode(['type' => 'download', 'element' => 'threadsafe', 'name' => 'ThreadSafe', 'packages' => $packages], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
     }
 
     /** The name of the directory that the archive holds and that the CMS unpacks it into. */

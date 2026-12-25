@@ -9,6 +9,7 @@
  * License:           GPL-3.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain:       threadsafe-connector
+ * Update URI:        https://www.the-loom.de/extensions/threadsafe/wordpress/
  *
  * A thin wrapper (docs/PHASE13.md 9.12): everything that backs up lies in the single file threadsafe-backup.php next to this one. This file is written
  * for old PHP versions on purpose: a host below PHP 8.4 gets a notice in the admin area, not a fatal error.
