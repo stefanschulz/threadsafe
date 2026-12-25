@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-25
+
+**WordPress connector: details and a checksum for its updates**: WordPress now shows what is new in the connector, and installs the update only if the download is the file that was published. **Connectors:** the WordPress plugin changed; the Joomla component and the PrestaShop module are unchanged apart from their version. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8, and an update offered by the website itself.
+
 ### Added
 
 - WordPress connector: *View details* shows the new version, and an update is installed only if the download fits the checksum that the update address names. An installation by hand is not affected.
