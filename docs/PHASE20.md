@@ -1,0 +1,116 @@
+# Phase 20 - Signed releases, and a hint that a newer one exists
+
+Status: **planned (2026-12-25, asked for by the owner). Nothing is built.** The decisions of 7.2 are settled (2026-12-25, every recommendation followed).
+
+## 1. Goal and why
+
+Updating an installation means downloading `threadsafe-X.Y.Z.zip` from GitHub only to upload it again, and nothing says that there is something to download. Some releases close security problems, so an installation should be able to say that it is behind.
+
+The only check of the origin of a package is the SHA-256 that the person copies from the release page. It proves that the file arrived whole. It does not prove who made it: whoever can change the file on that page can change the sum next to it (docs/PHASE7.md, risk 7). ThreadSafe holds the passwords of the databases of its sites, so a package deserves a proof of origin, and a button that fetches one must not exist without it.
+
+This phase takes up two things that phase 7 left for later (decision 2: a check for new versions; decision 3: signed releases). ThreadCare has built the same; its code is the model (`src/Release/Signature.php`, `Fetch.php`, `src/Update/NewestRelease.php` there).
+
+## 2. What exists and what is missing
+
+| Exists | Missing |
+|---|---|
+| Update from an uploaded or FTP-placed package, with password and second factor; `Update\UpdateRun` verifies SHA-256, manifest, version, data format, requirements | a signature; a public key in the program |
+| `threadsafe update <zip> --sha256=...` | nothing (it stays as it is) |
+| The release workflow publishes the release at once, on a tag | a step that signs before anyone sees the release |
+| The page *System > Update* links to the releases and calls nobody | the newest version; fetching it |
+| The trigger (`TriggerService`, command and address) | the daily question |
+
+## 3. Design
+
+### 3.1 The signature
+
+- **Ed25519 with ext-sodium**, which ThreadSafe uses already for encrypted backups. The signed text is `ThreadSafe release\n<SHA-256 of the ZIP>\n`: the file can be hashed as a stream, and the first line keeps a signature from meaning anything else. The version and the program name are inside the ZIP (the manifest) and so are covered.
+- `threadsafe-X.Y.Z.zip.sig` is an asset of the release: the signature in base64.
+- The **public keys** are part of the program (`src/Update/`), a list: the key in use and a **spare** whose private half is stored apart and offline. If the first one is lost or leaks, the next release is signed with the spare and brings a new list; nobody has to touch an installation.
+- The private keys are made once by `tools/signing-key.php`, encrypted with a passphrase, outside the repository. They are not on GitHub, not in the workflow and not on a web server.
+- A build without a public key (a fork) keeps today's SHA-256 and has no fetch button.
+- ThreadSafe has its own keys. It does not share one with another project.
+
+### 3.2 Where the signature is required
+
+- **Web interface** (upload, a file from `data/updates/`, fetch): the signature, instead of the typed SHA-256. The `.sig` is uploaded with the package, or lies beside it in `data/updates/`.
+- **Command line:** `threadsafe update` keeps `--sha256`, without a signature. Whoever has a shell can change the program anyway. This is also the way out on a host without ext-sodium, for a package from before this phase, and for a lost pair of keys.
+- **Going back** to the previous release (*Go back*, `--rollback`) is unchanged: it uses what is on the disk.
+- A signed older package still verifies. It needs the box for an older version, as today.
+
+### 3.3 The hint
+
+- The trigger (both doors) asks `https://api.github.com/repos/stefanschulz/threadsafe/releases/latest` once a day, after a failure once an hour, with a time limit of 5 seconds, after its own work and only if time is left. Drafts and pre-releases are not in that answer.
+- Only the tag is read, and only if it has the shape of a version. It is stored in `data/`; nothing else of the answer is used.
+- The request carries no version, no address and no data of the installation beyond what any request shows GitHub: the address of the server.
+- A newer version is shown on the overview and on *System > Update*, with a link to its notes that ThreadSafe builds itself. *System > Update* also has *Check now*, for installations without a cron call.
+- Only an installation from a release asks (a clone is updated with Git).
+- Setting `update.check`, on by default (decision 1 in 7.2). Where PHP may not open addresses (`allow_url_fopen`), the page says that it cannot look.
+
+### 3.4 Fetching
+
+*Get X.Y.Z* on *System > Update* asks for the password and the second factor, like an upload. It downloads the ZIP and its `.sig` from addresses made from the version (never from an answer), follows redirects only to `https`, stops at 32 MiB, and stores both in `data/updates/`. From there on it is the existing run in ticks, with one addition: the version in the manifest must be the one that was asked for. Nothing is switched without *Switch to X.Y.Z*. Nothing is ever installed by itself.
+
+The action is in the audit log (`update.fetched`).
+
+### 3.5 Releasing
+
+1. The workflow creates the release **as a draft**, so that no installation hears of a version that the web interface would refuse.
+2. The maintainer runs `php tools/sign-release.php <private key> X.Y.Z`. It downloads the ZIP of the draft, **compares its files with a build made locally from the tag**, signs, attaches the `.sig` and publishes the release. A difference stops it.
+3. Without step 2 the release stays a draft. `AGENTS.md`, "Making a release", says so.
+
+The comparison is what gives the signature its meaning. Without it the maintainer would vouch for whatever GitHub hands back.
+
+The website that offers the connector updates reads the attachments of published releases; it sees a release when step 2 has run.
+
+### 3.6 What stays out
+
+- No automatic update, no mail about a new version.
+- No signature for `threadsafe-install.php`, `threadsafe-restore.php`, `threadsafe-backup.php` or the connector archives. The update of an installation is what the signature protects.
+- No fetching on the command line.
+- No change to ThreadCare.
+
+## 4. Work packages
+
+| # | Package | Content |
+|---|---|---|
+| 0 | Spike | Is a build from the tag on the maintainer's machine file-identical to the workflow's (the autoloader of `vendor/` above all)? If not, how to make it so |
+| 1 | The signature | `Update\Signature`, the list of public keys, `tools/signing-key.php`; unit tests |
+| 2 | Verify in the update | `UpdateRun` and `UpdateController`: the signature in the web interface; the command unchanged |
+| 3 | The release | the draft in `release.yml`, `tools/sign-release.php` with the comparison; `tools/test-release.php` signs with a key of its own, refuses a wrong signature and installs a signed package |
+| 4 | The hint | `Update\NewestRelease`, the call in `TriggerService`, `update.check`, *Check now*, overview and *System > Update* |
+| 5 | Fetching | `Update\Fetch` and the button |
+| 6 | Proof and documentation | phase 7 of `run.sh` updates with a signed package on the fresh host; `docs/WEB.md` "Updating", `INSTALL.md`, `README.md`, `CHANGELOG.md`, `AGENTS.md`, a note in docs/PHASE7.md 3.5 |
+
+The first release with a public key is installed as before (the old program checks the sum). From the release after it, the web interface asks for the signature.
+
+## 5. Tests
+
+- Unit: a signature that fits, one of another key, of the spare key, of a changed file, no `.sig`, no key in the build, no ext-sodium; the answers of GitHub (newer, same, older, not a version, nothing); redirects (to `http`, too many); a fetched package of another version.
+- No test calls GitHub. Fetch and hint take the function that gets the address.
+- `tools/test-release.php` and phase 7 of `run.sh` as in package 3 and 6. All three database servers, as always.
+
+## 6. Risks
+
+1. **The key is lost or leaks.** The spare (3.1). Both lost: the command line, or FTP.
+2. **A release is forgotten as a draft.** The workflow says in its summary that the release waits for the signature.
+3. **The local build differs without reason** and blocks signing. Package 0 comes first; if the autoloader cannot be made identical, the comparison names exactly which files it does not check, and why that is safe.
+4. **The host cannot reach GitHub.** No hint, no button that works; uploading stays.
+5. **What the signature does not cover:** the maintainer's own machine and the repository. It protects the way from the signing to the installation.
+
+## 7. Decisions
+
+### 7.1 Settled
+
+- Nothing is installed without a person (phase 7).
+- The command line keeps the SHA-256.
+
+### 7.2 Settled on 2026-12-25 (the owner followed every recommendation)
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Is the daily question on or off by default? Phase 7 said off, because GitHub learns the address of the server | **On**, with the setting to switch it off: a hint that nobody switched on does not tell anyone about a security fix |
+| 2 | Ed25519 with sodium, or ECDSA with openssl as ThreadCare does? | **Sodium.** ThreadSafe uses it already |
+| 3 | Is the release a draft until it is signed? | **Yes** |
+| 4 | A spare key from the start? | **Yes.** It costs one more key pair once |
+| 5 | Version | **1.11.0** |
