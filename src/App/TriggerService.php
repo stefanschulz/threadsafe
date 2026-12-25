@@ -12,6 +12,8 @@ use ThreadSafe\Api\ApiQueue;
 use ThreadSafe\Admin\AuditLog;
 use ThreadSafe\Admin\Config;
 use ThreadSafe\Core\Exception\GuardFailed;
+use ThreadSafe\Core\Paths;
+use ThreadSafe\Update\NewestRelease;
 use ThreadSafe\Engine\EngineException;
 use ThreadSafe\Engine\Lock;
 use ThreadSafe\Engine\Run;
@@ -72,6 +74,7 @@ final class TriggerService
         ?Closure $clock = null,
         private readonly ?RetentionService $retention = null,
         private readonly ?ApiQueue $requests = null,
+        private readonly ?Closure $newest = null,
     ) {
         $this->clock = $clock ?? time(...);
     }
@@ -104,6 +107,10 @@ final class TriggerService
             $clock,
             RetentionService::create($data, $clock),
             new ApiQueue($data, $profiles, $backups, $clock ?? time(...)),
+            // only an installation from a release can be updated from one (docs/PHASE20.md 3.3)
+            $config->get('update.check') === true && Paths::home() !== null
+                ? static fn () => (new NewestRelease($data))->refresh($clock !== null ? $clock() : time())
+                : null,
         );
     }
 
@@ -166,6 +173,7 @@ final class TriggerService
             }
             $lock->release();
         }
+        ($this->newest)?->__invoke();
 
         return $exit;
     }
@@ -208,6 +216,7 @@ final class TriggerService
                 $lines[] = $line;
             }, $done);
             $answer = ['status' => self::IDLE, 'lines' => $lines];
+            ($this->newest)?->__invoke();
         }
         $this->heartbeat->record(Heartbeat::WEB, $answer['status'] . ($answer['lines'] === [] ? '' : ': ' . $answer['lines'][0]), ($this->clock)());
 

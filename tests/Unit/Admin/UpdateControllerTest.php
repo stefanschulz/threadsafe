@@ -229,7 +229,7 @@ final class UpdateControllerTest extends TestCase
         self::assertStringContainsString('enctype="multipart/form-data"', $html);
         self::assertStringContainsString('name="package"', $html);
         self::assertStringContainsString('name="sha256"', $html);
-        self::assertStringContainsString('makes no request to find a new version', $html);
+        self::assertStringContainsString('action="/system/update/check"', $html);
         self::assertStringNotContainsString('Go back', $html, 'there is no previous release yet');
     }
 

@@ -15,6 +15,7 @@ use ThreadSafe\Schedule\Heartbeat;
 use ThreadSafe\Schedule\Scheduler;
 use ThreadSafe\Schedule\ScheduleStore;
 use ThreadSafe\Storage\SpaceCheck;
+use ThreadSafe\Update\NewestRelease;
 use ThreadSafe\Web\Html;
 use ThreadSafe\Web\Response;
 
@@ -51,6 +52,10 @@ final class DashboardController
             . $stat('In storage', SpaceCheck::format($totals['bytes'])) . $stat('Needs a look', (string) $attention, $worst)
             . ($totals['running'] > 0 ? $stat('Running', (string) $totals['running']) : '') . '</dl>';
         $header = ($trigger['warning'] === null ? '' : '<p class="flash warning" role="alert">' . Html::e($trigger['warning']) . ' <a href="' . Html::e($context->urls->to('/system')) . '">System</a></p>') . $strip;
+        $newer = (new NewestRelease($data))->newer();
+        if ($newer !== null) {
+            $header = '<p class="flash warning">ThreadSafe ' . Html::e($newer) . ' is available. <a href="' . Html::e($context->urls->to('/system', ['tab' => 'update'])) . '">Update</a></p>' . $header;
+        }
         // the sites can be filtered by website type (`?type=...`; an address that works without script); the two ways to a new site are the buttons at the top
         $byType = TypeFilter::count(array_map(static fn (array $card): SiteProfile => $card['profile'], $overview['cards']));
         $selected = TypeFilter::selected($context, $byType);

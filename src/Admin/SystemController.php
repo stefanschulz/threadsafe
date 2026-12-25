@@ -51,6 +51,7 @@ final class SystemController
             'idle' => trim((string) $request->post('idle')),
             'pretty' => $request->post('pretty') === '1' ? '1' : '0',
             'require_2fa' => $request->post('require_2fa') === '1' ? '1' : '0',
+            'update_check' => $request->post('update_check') === '1' ? '1' : '0',
             'days' => trim((string) $request->post('days')),
             'warn_mb' => trim((string) $request->post('warn_mb')),
             'accel' => trim((string) $request->post('accel')),
@@ -71,6 +72,7 @@ final class SystemController
         $set('web.sessionIdleMinutes', $values['idle']);
         $set('web.prettyUrls', $values['pretty'] === '1');
         $set('web.requireTwoFactor', $values['require_2fa'] === '1');
+        $set('update.check', $values['update_check'] === '1');
         $set('web.passkeyOrigin', $values['passkey_origin']);
         $set('dashboard.warnAfterDays', $values['days']);
         $warn = self::megabytes($values['warn_mb'], 'Warn above', $errors);
@@ -316,6 +318,7 @@ final class SystemController
             'idle' => (string) $config->get('web.sessionIdleMinutes'),
             'pretty' => $config->prettyUrls() ? '1' : '0',
             'require_2fa' => $config->requireTwoFactor() ? '1' : '0',
+            'update_check' => $config->get('update.check') === true ? '1' : '0',
             'days' => (string) $config->get('dashboard.warnAfterDays'),
             'warn_mb' => self::trim((int) $config->get('download.warnAbove') / 1048576),
             'accel' => $config->downloadAccel(),
@@ -348,6 +351,7 @@ final class SystemController
             . View::select('cron_mode', 'How the trigger address works', ['auto' => 'Automatic (a worker process where the host allows it, otherwise one tick per call)', 'worker' => 'Start a worker process (the backup runs outside the request)', 'ticks' => 'One tick of work per call'], $values['cron_mode'], 'Only the address is affected; the command line trigger always works in one process.')
             . '</fieldset>';
         $inner .= '<fieldset class="block"><legend>Addresses and audit log</legend>'
+            . View::checkbox('update_check', 'Look for a newer version once a day', $values['update_check'] === '1', 'The schedule trigger asks GitHub, which learns the address of this server and nothing else. Only an installation from a release asks, and nothing is installed by itself.')
             . View::checkbox('pretty', 'Use plain addresses (/profiles/shop)', $values['pretty'] === '1', 'Needs the rewrite rule of public/.htaccess (or the equivalent for nginx). If pages stop working after changing this, set "web.prettyUrls" to false in data/config.json.')
             . View::field('audit_mb', 'Rotate the audit log at this size (MB)', 'text', $values['audit_mb'], ['inputmode' => 'decimal'])
             . '</fieldset>';

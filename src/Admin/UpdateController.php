@@ -21,6 +21,7 @@ use ThreadSafe\Update\Busy;
 use ThreadSafe\Update\Diagnosis;
 use ThreadSafe\Update\HealthResult;
 use ThreadSafe\Update\HttpHealthCheck;
+use ThreadSafe\Update\NewestRelease;
 use ThreadSafe\Update\ReleaseKeys;
 use ThreadSafe\Update\Releases;
 use ThreadSafe\Update\Rollback;
@@ -98,10 +99,11 @@ final class UpdateController
             $html .= '<p class="flash warning">' . Html::e($busy) . ' An update waits until nothing runs.</p>';
         }
 
+        $html .= $this->newestBlock($context);
         $signed = $this->publicKeys !== [];
         $html .= '<section class="block"><h3>Update from a package</h3><p>' . ($signed
-                ? 'Download <code>threadsafe-X.Y.Z.zip</code> and its signature <code>threadsafe-X.Y.Z.zip.sig</code> from the release page. ThreadSafe makes no request to find a new version, and installs nothing that its maintainer has not signed.'
-                : 'Download <code>threadsafe-X.Y.Z.zip</code> and note its SHA-256 from the release page (<code>SHA256SUMS</code>). ThreadSafe makes no request to find a new version, and installs nothing unless the checksum you give is the one of the file.')
+                ? 'Download <code>threadsafe-X.Y.Z.zip</code> and its signature <code>threadsafe-X.Y.Z.zip.sig</code> from the release page. ThreadSafe installs nothing that its maintainer has not signed.'
+                : 'Download <code>threadsafe-X.Y.Z.zip</code> and note its SHA-256 from the release page (<code>SHA256SUMS</code>). ThreadSafe installs nothing unless the checksum you give is the one of the file.')
             . ' It changes nothing before the package is checked, and goes back by itself if the new version does not start.</p>'
             . '<form method="post" enctype="multipart/form-data" action="' . Html::e($context->urls->to('/system/update/upload')) . '"><input type="hidden" name="' . Csrf::FIELD . '" value="' . Html::e($context->csrf()) . '">'
             . '<input type="hidden" name="MAX_FILE_SIZE" value="' . self::UPLOAD_LIMIT . '">'
@@ -228,7 +230,38 @@ final class UpdateController
         return (string) preg_replace('/\*\*([^*]+)\*\*/', '<strong>$1</strong>', $html);
     }
 
+    /** What is known about a newer release, and the button that asks now. */
+    private function newestBlock(Context $context): string
+    {
+        $newest = new NewestRelease($this->services->data);
+        $newer = $newest->newer();
+        $text = $newer !== null
+            ? '<p class="flash warning"><strong>ThreadSafe ' . Html::e($newer) . ' is available.</strong> <a href="' . Html::e(NewestRelease::notes($newer)) . '" rel="noreferrer" target="_blank">What is new</a></p>'
+            : '';
+        if (!NewestRelease::possible()) {
+            return $text . '<p class="hint">This PHP may not open addresses (allow_url_fopen is off), so ThreadSafe cannot look for a newer version.</p>';
+        }
+
+        return $text . View::form($context, '/system/update/check', '<button type="submit">Check for a newer version</button>');
+    }
+
     // ------------------------------------------------------------------------------------------------- actions
+
+    /**
+     * Asks GitHub now.
+     *
+     * @param array<string, string> $params
+     */
+    public function check(Context $context, array $params = []): Response
+    {
+        $newest = new NewestRelease($this->services->data);
+        if (!$newest->ask(time())) {
+            return $this->back($context, 'error', 'GitHub gave no answer that says which release is the newest.');
+        }
+        $newer = $newest->newer();
+
+        return $this->back($context, 'success', $newer === null ? 'There is no newer version.' : "ThreadSafe $newer is available.");
+    }
 
     /**
      * @param array<string, string> $params

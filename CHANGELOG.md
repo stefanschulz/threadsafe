@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Added
+
+- An installation says on the overview and on *System > Update* when a newer release exists. It asks GitHub once a day from the schedule trigger (setting `update.check`, on by default), or when you press *Check for a newer version*.
+
 ### Changed
 
 - The update in the web interface installs only a signed package: upload `threadsafe-X.Y.Z.zip.sig` with it, or put it beside the package in `data/updates/`. The command `threadsafe update` takes the SHA-256 as before.

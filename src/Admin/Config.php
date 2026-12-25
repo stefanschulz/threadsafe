@@ -34,6 +34,7 @@ final class Config
         'schedule.graceMinutes' => ['int', 360, 1, 10080],
         'schedule.expectedIntervalMinutes' => ['int', 15, 1, 1440],
         'cron.mode' => ['enum', 'auto', null, ['auto', 'worker', 'ticks']],
+        'update.check' => ['bool', true, null, null],
     ];
 
     /**
