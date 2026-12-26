@@ -113,6 +113,18 @@ Steps in order (details in [PHASE1.md](PHASE1.md) 3.5):
 shop** (self-test, PrestaShop's cache rebuild), so counters and logs of the shop change – this is also why a second run
 shows work for `discard-caches` again.
 
+### Which tables the content replacement rewrites
+
+A database can hold more than one site: a live site next to its copy with another prefix, or another application. The
+replacement of the old domain therefore never runs over everything that is in the database:
+
+- **After a restore** it rewrites the tables that the restore imported, and does not look at any other.
+- **With `migrate`** it rewrites the tables whose names begin with the table prefix of the site (all of them when there is no
+  prefix). Another table that mentions the old domain is **not changed**; the report names it with the number of rows, so that
+  a table a module made without the prefix can be handled by hand. A prefix is only a beginning: with the prefix `wp_`, the
+  tables of a second site `wp_stage_` in the same database count as the site's too. Give such a site its own database before
+  you migrate the one with the shorter prefix.
+
 ## 4. Exit codes and the report
 
 | Code | Meaning | What to do |
@@ -281,7 +293,7 @@ contains customer data, so:
 ## 12. The generic website type
 
 `migrate generic` is for a site ThreadSafe knows nothing about. It does what needs no knowledge of the application: it replaces
-the old domain in **every text column of every table** of the database (serialized PHP and JSON stay valid; the
+the old domain in **every text column of the site's tables** (which those are: section 3; serialized PHP and JSON stay valid; the
 [replacement rules](PHASE1.md) are the same) and, with `--to`, checks that the home page of the migrated site answers (no redirect
 loop, no redirect to another host, no links to the old domain). It rewrites **no files**, adjusts no configuration and clears
 no caches: that stays with the owner of the site.
@@ -296,7 +308,7 @@ php bin/threadsafe migrate generic --root=/var/www/blog --from=blog.example --to
 ```
 
 - `--from` is required: nothing in the installation says which domain it uses. All database values must be given (`--db-host`,
-  `--db-port` if not 3306, `--db-name`, `--db-user`, the password as for any type); `--prefix` is optional (it only helps to
+  `--db-port` if not 3306, `--db-name`, `--db-user`, the password as for any type); `--prefix` is optional (with `migrate` it limits the replacement to the tables of that prefix, section 3, and it helps to
   name tables in `--skip-tables`). Without a database only the self-test runs.
 - There is no list of log or cache tables: name what must not be rewritten with `--skip-tables` (full table names, or without the
   prefix if `--prefix` is given). Bare host names stay unless you give `--replace-bare`.

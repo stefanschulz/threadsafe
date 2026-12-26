@@ -78,6 +78,8 @@ final class ProfileCommand implements Command
             new OptionSpec('structure-only', 'Table of which only the structure is kept (repeatable; edit replaces the list)', takesValue: true, valueName: 'TABLE', repeatable: true),
             new OptionSpec('no-default-filters', 'Do not use the filters the website type brings'),
             new OptionSpec('default-filters', 'edit: use the filters the website type brings again'),
+            new OptionSpec('prefix-tables-only', 'Back up only the tables and views whose names begin with the table prefix (default: all of the database)'),
+            new OptionSpec('all-tables', 'edit: back up every table of the database again'),
             new OptionSpec('compression', 'Deflate level 0 (store) to 9, default 6', takesValue: true, valueName: 'LEVEL'),
             new OptionSpec('part-size', 'Split archives into parts of this size, e.g. 2G or 500M (at least 1M)', takesValue: true, valueName: 'SIZE'),
             new OptionSpec('no-part-size', 'edit: do not split archives'),
@@ -255,7 +257,7 @@ final class ProfileCommand implements Command
      */
     private function refuseLocalOptions(Input $input): void
     {
-        foreach (['path', 'db-host', 'db-port', 'db-name', 'db-user', 'db-password-file', 'db-driver', 'prefix', 'no-database', 'exclude', 'structure-only', 'no-default-filters', 'default-filters', 'compression', 'part-size', 'no-part-size', 'recipient', 'no-encryption'] as $option) {
+        foreach (['path', 'db-host', 'db-port', 'db-name', 'db-user', 'db-password-file', 'db-driver', 'prefix', 'no-database', 'exclude', 'structure-only', 'no-default-filters', 'default-filters', 'prefix-tables-only', 'all-tables', 'compression', 'part-size', 'no-part-size', 'recipient', 'no-encryption'] as $option) {
             if ($input->has($option)) {
                 throw new UsageError("--$option does not apply to a site that an agent backs up: it is set on the site (the page \"The agent\" of the tool, or the plugin), where the backup is made, and the backups are encrypted there.");
             }
@@ -312,6 +314,12 @@ final class ProfileCommand implements Command
         }
         if ($input->has('no-default-filters') || $input->has('default-filters')) {
             $data['useDefaultFilters'] = $input->has('default-filters');
+        }
+        if ($input->has('prefix-tables-only') && $input->has('all-tables')) {
+            throw new UsageError('--prefix-tables-only and --all-tables contradict each other.');
+        }
+        if ($input->has('prefix-tables-only') || $input->has('all-tables')) {
+            $data['prefixTablesOnly'] = $input->has('prefix-tables-only');
         }
         if ($input->has('compression')) {
             $level = $input->value('compression');
@@ -495,6 +503,9 @@ final class ProfileCommand implements Command
         $output->writeln("  storage:    {$profile->storage}");
         $output->writeln('  database:   ' . ($profile->database === null ? "from the site's configuration, or none" : sprintf('%s@%s:%d/%s (prefix "%s", password hidden)', $profile->database->user, $profile->database->host, $profile->database->port, $profile->database->name, $profile->database->prefix)));
         $output->writeln('  filters:    ' . ($profile->useDefaultFilters ? 'the defaults of the type' : 'no defaults') . ($profile->excludePaths === [] ? '' : ', also leaving out ' . implode(', ', $profile->excludePaths)));
+        if ($profile->prefixTablesOnly) {
+            $output->writeln('  tables:     only those that begin with the table prefix');
+        }
         if ($profile->structureOnlyTables !== []) {
             $output->writeln('  structure only: ' . implode(', ', $profile->structureOnlyTables));
         }

@@ -16,6 +16,15 @@ final class ContentReport
 {
     public static function describe(TableRewriteResult $result, Plan $plan): void
     {
+        if ($result->mentionsOutside !== null) {
+            $plan->notice(Notice::warning(
+                "{$result->mentionsOutside} row(s) mention the domain, but the name of the table does not begin with the table prefix of the site; not changed (change them by hand if the table belongs to the site).",
+                $result->table,
+            ));
+
+            return;
+        }
+
         if ($result->candidatesWithoutKey !== null) {
             $plan->notice(Notice::warning(
                 "{$result->candidatesWithoutKey} row(s) mention the domain but the table has no primary key; not changed.",

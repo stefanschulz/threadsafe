@@ -76,6 +76,7 @@ final class Importer
             'restarts' => 0,
             'firstTable' => null,
             'lastTable' => null,
+            'tables' => [],
             'prefixFrom' => $from,
             'prefixTo' => $to,
             'bytes' => 0,
@@ -156,6 +157,8 @@ final class Importer
 
         $firstTable = $state['firstTable'] ?? null;
         $lastTable = $state['lastTable'] ?? null;
+        // the tables made so far; a state of an older version has no list, and a partial one would be worse than none
+        $tables = isset($state['tables']) ? array_fill_keys((array) $state['tables'], true) : null;
         if ($file > 0 && $file < count($files) && !$this->tablesExist($firstTable, $lastTable)) {
             // The tables made so far are not there: the database was emptied or replaced while the restore waited (the person fixed the
             // cause of a failure by starting with a fresh database). Every file begins with DROP TABLE IF EXISTS, so doing it all again is safe.
@@ -191,6 +194,9 @@ final class Importer
                         if ($created !== null) {
                             $firstTable ??= $created;
                             $lastTable = $created;
+                            if ($tables !== null) {
+                                $tables[$created] = true;
+                            }
                         }
                         $offset = $statement->end;
                         $delimiter = $statement->delimiter;
@@ -226,6 +232,9 @@ final class Importer
         $state['restarts'] = $restarts;
         $state['firstTable'] = $firstTable;
         $state['lastTable'] = $lastTable;
+        if ($tables !== null) {
+            $state['tables'] = array_map(strval(...), array_keys($tables));
+        }
         $state['bytes'] = $finished ? (int) $state['total'] : $done + $offset;
 
         return new TickOutcome($state, $finished, $finished

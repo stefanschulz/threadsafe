@@ -41,6 +41,8 @@ final readonly class MigrationRequest
      * @param bool                  $finalize     let PrestaShop itself clear its caches (and regenerate .htaccess and robots.txt after a path change)
      * @param list<string>          $skipColumns  columns ("table.column", the table without prefix) the content replacement leaves alone
      * @param array<string, mixed>  $options      what only the website type knows (WordPress: `keepDropIns`); the core does not look at it
+     * @param list<string>|null     $tables       the tables (full names) the content replacement may rewrite: after a restore, those it
+     *                                            imported; null = the tables whose name begins with the prefix of the site
      */
     public function __construct(
         public string $root,
@@ -63,6 +65,7 @@ final readonly class MigrationRequest
         public bool $finalize = true,
         public array $skipColumns = [],
         public array $options = [],
+        public ?array $tables = null,
     ) {
         if ($root === '') {
             throw new InvalidArgumentException('The shop root directory must not be empty.');

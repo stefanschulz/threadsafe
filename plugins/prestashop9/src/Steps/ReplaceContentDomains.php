@@ -15,6 +15,7 @@ use ThreadSafe\Core\StepResult;
 use ThreadSafe\Core\StepTick;
 use ThreadSafe\Engine\Budget;
 use ThreadSafe\Migration\ContentRewriteRun;
+use ThreadSafe\Migration\ContentScope;
 use ThreadSafe\Database\SchemaInspector;
 use ThreadSafe\Migration\ContentReport;
 use ThreadSafe\Database\TableInfo;
@@ -100,13 +101,19 @@ final class ReplaceContentDomains implements ResumableStep
 
         if ($state === []) {
             $jobs = [];
-            foreach (array_keys($tables) as $name) {
+            [$own, $others] = ContentScope::split($request, $db, $tables);
+            foreach (array_keys($own) as $name) {
                 if (isset($skip[$name])) {
                     continue;
                 }
                 $jobs[] = [$name, 'content'];
                 if ($name === $configuration && $bareKeys !== []) {
                     $jobs[] = [$name, 'bare'];
+                }
+            }
+            foreach (array_keys($others) as $name) {
+                if (!isset($skip[$name])) {
+                    $jobs[] = [$name, 'outside'];
                 }
             }
             $state = ContentRewriteRun::initialState($jobs);
@@ -117,6 +124,9 @@ final class ReplaceContentDomains implements ResumableStep
             $table = $tables[$name] ?? null;
             if (!$table instanceof TableInfo) {
                 return new TableRewriteResult($name);      // dropped in the meantime
+            }
+            if ($kind === 'outside') {
+                return $rewriter->mentions($table);
             }
             if ($kind === 'bare') {
                 // Settings a module rule says hold a bare domain name.
@@ -174,7 +184,13 @@ final class ReplaceContentDomains implements ResumableStep
         $bareKeys = $rules->configurationKeys('replace-bare');
 
         $results = [];
-        foreach ((new SchemaInspector($db))->tables() as $name => $table) {
+        [$own, $others] = ContentScope::split($request, $db, (new SchemaInspector($db))->tables());
+        foreach ($others as $name => $table) {
+            if (!isset($skip[$name]) && ($result = $rewriter->mentions($table))->mentionsOutside > 0) {
+                $results[] = $result;
+            }
+        }
+        foreach ($own as $name => $table) {
             if (isset($skip[$name])) {
                 continue;
             }

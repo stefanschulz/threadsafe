@@ -42,7 +42,7 @@ final class RequestBuilder extends BaseRequestBuilder
      */
     public const string UPDATE_SITE_ADDRESS = 'update_sites.location';
 
-    public function build(array $settings): MigrationRequest
+    public function build(array $settings, ?array $tables = null): MigrationRequest
     {
         $given = $settings['skipTables'] ?? [];
         if (is_array($given)) {
@@ -54,7 +54,7 @@ final class RequestBuilder extends BaseRequestBuilder
             $settings['skipColumns'] = array_values(array_unique([...$columns, self::UPDATE_SITE_ADDRESS]));
         }
 
-        return parent::build($settings);
+        return parent::build($settings, $tables);
     }
 
     protected function extraKeys(): array

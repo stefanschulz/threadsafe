@@ -19,14 +19,15 @@ use ThreadSafe\Engine\Budget;
 use ThreadSafe\Generic\State;
 use ThreadSafe\Migration\ContentReport;
 use ThreadSafe\Migration\ContentRewriteRun;
+use ThreadSafe\Migration\ContentScope;
 use ThreadSafe\Migration\MigrationRequest;
 use ThreadSafe\Replace\TableRewriter;
 use ThreadSafe\Replace\TableRewriteResult;
 use ThreadSafe\Replace\ValueRewriter;
 
 /**
- * Replaces the old domain in every text column of every table of the database, keeping serialized PHP and JSON values
- * valid. A generic site has no list of log or cache tables: tables that must stay as they are are named with
+ * Replaces the old domain in every text column of every table of the site ({@see ContentScope}), keeping serialized PHP and
+ * JSON values valid. A generic site has no list of log or cache tables: tables that must stay as they are are named with
  * `--skip-tables`. Tables without a primary key are only reported.
  */
 final class ReplaceContentDomains implements ResumableStep
@@ -96,9 +97,12 @@ final class ReplaceContentDomains implements ResumableStep
         if ($state === []) {
             $skip = array_flip($request->skipTables);
             $jobs = [];
-            foreach (array_keys($tables) as $name) {
-                if (!isset($skip[$name]) && !isset($skip[$db->unprefixed($name)])) {
-                    $jobs[] = [$name, 'content'];
+            [$own, $others] = ContentScope::split($request, $db, $tables);
+            foreach (['content' => $own, 'outside' => $others] as $kind => $group) {
+                foreach (array_keys($group) as $name) {
+                    if (!isset($skip[$name]) && !isset($skip[$db->unprefixed($name)])) {
+                        $jobs[] = [$name, $kind];
+                    }
                 }
             }
             $state = ContentRewriteRun::initialState($jobs);
@@ -109,6 +113,9 @@ final class ReplaceContentDomains implements ResumableStep
             $table = $tables[$name] ?? null;
             if (!$table instanceof TableInfo) {
                 return new TableRewriteResult($name);      // dropped in the meantime
+            }
+            if ($kind === 'outside') {
+                return $rewriter->mentions($table, self::skippedColumns($request, $db, $name));
             }
 
             return $rewriter->rewrite($table, '', $request->replaceBare, true, $context->journal, [], $budget, $after, self::skippedColumns($request, $db, $name));
@@ -161,12 +168,16 @@ final class ReplaceContentDomains implements ResumableStep
         $journal = new NullJournal();
 
         $results = [];
-        foreach ((new SchemaInspector($db))->tables() as $name => $table) {
+        [$own, $others] = ContentScope::split($request, $db, (new SchemaInspector($db))->tables());
+        foreach ($own + $others as $name => $table) {
             if (isset($skip[$name]) || isset($skip[$db->unprefixed($name)])) {
                 continue;
             }
-            $result = $rewriter->rewrite($table, '', $request->replaceBare, false, $journal, [], null, null, self::skippedColumns($request, $db, $name));
-            if ($result->columns !== [] || $result->candidatesWithoutKey !== null && $result->candidatesWithoutKey > 0) {
+            $skipped = self::skippedColumns($request, $db, $name);
+            $result = isset($others[$name])
+                ? $rewriter->mentions($table, $skipped)
+                : $rewriter->rewrite($table, '', $request->replaceBare, false, $journal, [], null, null, $skipped);
+            if ($result->columns !== [] || ($result->candidatesWithoutKey ?? 0) > 0 || ($result->mentionsOutside ?? 0) > 0) {
                 $results[] = $result;
             }
         }

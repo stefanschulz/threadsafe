@@ -64,6 +64,21 @@ final class ProfilePagesTest extends TestCase
         self::assertSame(303, $response->status, $response->body);
     }
 
+    public function testTheFormOffersToLeaveOutTheTablesWithoutThePrefix(): void
+    {
+        $this->create();
+        self::assertFalse($this->store()->load('blog')->prefixTablesOnly);
+        self::assertStringContainsString('name="prefix_only"', $this->browser->get('/profiles/blog/edit')->body);
+
+        $response = $this->browser->post('/profiles/blog', $this->fields(['prefix_only' => '1']));
+
+        self::assertSame(303, $response->status, $response->body);
+        self::assertTrue($this->store()->load('blog')->prefixTablesOnly);
+        $form = $this->browser->get('/profiles/blog/edit')->body;
+        self::assertMatchesRegularExpression('/<input[^>]+name="prefix_only"[^>]+checked/', $form);
+        self::assertStringContainsString('only the tables with the prefix', $form, 'the folded section says so');
+    }
+
     public function testTheOldAddressOfTheListLeadsToTheDashboard(): void
     {
         $page = $this->browser->get('/profiles');

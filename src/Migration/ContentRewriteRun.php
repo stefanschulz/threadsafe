@@ -58,7 +58,7 @@ final class ContentRewriteRun
                 $state['current'] = $current->toArray();
                 continue;
             }
-            if ($current->columns !== [] || ($current->candidatesWithoutKey ?? 0) > 0) {
+            if ($current->columns !== [] || ($current->candidatesWithoutKey ?? 0) > 0 || ($current->mentionsOutside ?? 0) > 0) {
                 $state['results'][] = $current->toArray();
             }
             $state['rows'] = (int) $state['rows'] + $current->rowsChanged;

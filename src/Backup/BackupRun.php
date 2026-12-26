@@ -382,6 +382,7 @@ final class BackupRun implements Task
             'directory' => $context->workDirectory() . '/db',
             'snapshot' => $s->snapshot,
             'structureOnly' => $context->resolved->structureOnly,
+            'prefixOnly' => $context->resolved->profile->prefixTablesOnly,
         ]);
         $outcome = $dumper->tick($state, $budget);
         $s->dump = $outcome->state;
@@ -511,7 +512,7 @@ final class BackupRun implements Task
             $resolved->profile->type,
             ['name' => $resolved->site->application, 'version' => $resolved->site->version],
             PHP_VERSION,
-            $this->databaseFacts($db),
+            $this->databaseFacts($db, $resolved->profile->prefixTablesOnly),
             $consistency,
             $resolved->type->manifestExtras($resolved->site, $db),
             ['excludePaths' => $resolved->excludePaths, 'structureOnlyTables' => $resolved->structureOnly, 'literalExcludes' => $resolved->literalExcludes],
@@ -610,7 +611,7 @@ final class BackupRun implements Task
     /**
      * @return array<string, mixed>
      */
-    private function databaseFacts(?Connection $db): array
+    private function databaseFacts(?Connection $db, bool $prefixOnly): array
     {
         if ($db === null) {
             return [];
@@ -618,10 +619,19 @@ final class BackupRun implements Task
         $facts = ['server' => $db->server->type, 'version' => $db->server->version, 'driver' => $db->driverName(), 'name' => $db->settings->name, 'prefix' => $db->settings->prefix];
         try {
             $facts['charset'] = (string) $db->scalar('SELECT @@character_set_database');
-            $facts['collations'] = array_map(
-                static fn (array $row): string => (string) $row['c'],
-                $db->select('SELECT DISTINCT TABLE_COLLATION AS c FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_COLLATION IS NOT NULL ORDER BY 1'),
-            );
+            $schema = new SchemaReader($db);
+            // only of what is in the dump: the restore refuses a server that lacks one of them
+            $tables = $db->select('SELECT TABLE_NAME AS n, TABLE_COLLATION AS c FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_COLLATION IS NOT NULL ORDER BY 2');
+            if ($prefixOnly) {
+                $tables = array_filter($tables, static fn (array $row): bool => $schema->hasPrefix((string) $row['n']));
+            }
+            $facts['collations'] = array_values(array_unique(array_map(static fn (array $row): string => (string) $row['c'], $tables)));
+            // named, so that a person can see that the database holds more than the tables of the site
+            $without = $schema->withoutPrefix();
+            if ($without !== []) {
+                $facts['tablesWithoutPrefix'] = $without;
+                $facts['prefixTablesOnly'] = $prefixOnly;
+            }
         } catch (DatabaseError) {
             // the facts above are enough
         }

@@ -21,6 +21,9 @@ final class TableRewriteResult
     /** Set instead of rewriting when the table has no primary key: the number of candidate rows left untouched. */
     public ?int $candidatesWithoutKey = null;
 
+    /** Set for a table that is not one of the site's and therefore not rewritten: the number of rows that mention the domain. */
+    public ?int $mentionsOutside = null;
+
     /**
      * Set when the rewriting stopped because the budget was used up, before the table was done: the primary key of the last row
      * looked at; the next call continues after it. Null: the table is finished.
@@ -39,6 +42,7 @@ final class TableRewriteResult
         $this->rowsExamined += $other->rowsExamined;
         $this->rowsChanged += $other->rowsChanged;
         $this->candidatesWithoutKey = $other->candidatesWithoutKey ?? $this->candidatesWithoutKey;
+        $this->mentionsOutside = $other->mentionsOutside ?? $this->mentionsOutside;
         foreach ($other->columns as $name => $column) {
             $this->column($name)->merge($column);
         }
@@ -52,6 +56,7 @@ final class TableRewriteResult
             'examined' => $this->rowsExamined,
             'changed' => $this->rowsChanged,
             'withoutKey' => $this->candidatesWithoutKey,
+            'outside' => $this->mentionsOutside,
             'columns' => array_map(static fn (ColumnResult $c): array => $c->toArray(), $this->columns),
         ];
     }
@@ -65,6 +70,7 @@ final class TableRewriteResult
         $result->rowsExamined = (int) $data['examined'];
         $result->rowsChanged = (int) $data['changed'];
         $result->candidatesWithoutKey = isset($data['withoutKey']) ? (int) $data['withoutKey'] : null;
+        $result->mentionsOutside = isset($data['outside']) ? (int) $data['outside'] : null;
         foreach ((array) $data['columns'] as $name => $column) {
             $result->columns[(string) $name] = ColumnResult::fromArray((array) $column);
         }

@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use ThreadSafe\Backup\BackupName;
 use ThreadSafe\Backup\BackupRun;
 use ThreadSafe\Core\ExitCode;
+use ThreadSafe\Crypto\Unlock;
 use ThreadSafe\Engine\Budget;
 use ThreadSafe\Engine\Executor;
 use ThreadSafe\Engine\Run;
@@ -90,7 +91,7 @@ final class RestoreRunTest extends IntegrationTestCase
     }
 
     /** Backs up a small site with the given database through the engine; returns the first part of the backup. */
-    private function backup(string $database, string $prefix = ''): string
+    private function backup(string $database, string $prefix = '', string $passphrase = ''): string
     {
         $site = $this->base . '/site';
         @mkdir($site . '/assets', 0777, true);
@@ -103,7 +104,7 @@ final class RestoreRunTest extends IntegrationTestCase
             'database' => $this->databaseSettings($database, $prefix),
         ]));
         $executor = new Executor(new RunStore($data . '/runs'), new BackupRun($profiles, PluginRegistry::load(), $data), static fn (): Budget => Budget::unlimited());
-        $run = $executor->execute($executor->start(['profile' => 'shop'])->id);
+        $run = $executor->execute($executor->start(['profile' => 'shop', 'passphrase' => $passphrase])->id);
         $name = BackupName::parse((string) ($run->state['result']['backup'] ?? ''));
         self::assertNotNull($name);
 
@@ -186,6 +187,65 @@ final class RestoreRunTest extends IntegrationTestCase
             self::assertStringContainsString('already has tables: somebody_elses_table', $e->getMessage());
         }
         self::assertDirectoryDoesNotExist($root, 'not even the directory was made');
+    }
+
+    /** @return iterable<string, array{bool, string}> */
+    public static function overwrites(): iterable
+    {
+        yield 'as it is' => [false, ''];
+        yield 'with "delete the existing tables first"' => [true, ''];
+        yield 'from an encrypted backup' => [false, 'a passphrase of the test'];
+    }
+
+    /**
+     * A backup holds every table of its database, so also those of another application that shared it. Restoring with another
+     * prefix into that database would replace them, which the preflight refuses; "delete the existing tables first" only
+     * reaches the tables of the prefix and does not change that.
+     */
+    #[DataProvider('overwrites')]
+    public function testATableThatTheBackupWouldOverwriteIsRefused(bool $dropTables, string $passphrase): void
+    {
+        $shared = $this->newDatabase('shared');
+        $this->admin->exec("CREATE TABLE `$shared`.wp_posts (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $this->admin->exec("CREATE TABLE `$shared`.jos_orders (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $this->admin->exec("INSERT INTO `$shared`.jos_orders VALUES (1)");
+        $archive = $this->backup($shared, 'wp_', $passphrase);
+        $this->admin->exec("INSERT INTO `$shared`.jos_orders VALUES (2), (3)");
+        $checksum = $this->checksum($shared, 'jos_orders');
+        $root = $this->base . '/restored';
+        $executor = $this->executor(false);
+        $unlock = $passphrase === '' ? [] : ['unlock' => Unlock::fromText($passphrase)->toArray()];
+        $run = $executor->start($this->parameters($archive, $root, ['database' => $this->databaseSettings($shared, 'wp2_')]) + ['dropTables' => $dropTables] + $unlock);
+
+        try {
+            $executor->execute($run->id);
+            self::fail('The restore should have been refused.');
+        } catch (RestoreException $e) {
+            self::assertSame(ExitCode::GuardFailed, $e->exitCode);
+            self::assertStringContainsString('this backup would overwrite: jos_orders.', $e->getMessage());
+            self::assertStringNotContainsString('wp_posts', $e->getMessage(), 'the backup\'s wp_posts becomes wp2_posts');
+        }
+        self::assertSame($checksum, $this->checksum($shared, 'jos_orders'));
+        self::assertSame('0', $this->value("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '$shared' AND TABLE_NAME LIKE 'wp2%'"));
+        self::assertDirectoryDoesNotExist($root);
+    }
+
+    /** A view is replaced like a table (DROP VIEW IF EXISTS), so it is looked for too. */
+    public function testAViewThatTheBackupWouldOverwriteIsRefused(): void
+    {
+        $source = $this->newDatabase('src');
+        $this->admin->exec("CREATE TABLE `$source`.wp_posts (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $this->admin->exec("CREATE VIEW `$source`.jos_open AS SELECT id FROM `$source`.wp_posts");
+        $archive = $this->backup($source, 'wp_');
+        $target = $this->newDatabase('target');
+        $this->admin->exec("CREATE TABLE `$target`.other (id INT NOT NULL PRIMARY KEY)");
+        $this->admin->exec("CREATE VIEW `$target`.jos_open AS SELECT id FROM `$target`.other");
+        $executor = $this->executor(false);
+        $run = $executor->start($this->parameters($archive, $this->base . '/restored', ['database' => $this->databaseSettings($target, 'wp_')]));
+
+        $this->expectException(RestoreException::class);
+        $this->expectExceptionMessage('this backup would overwrite: jos_open.');
+        $executor->execute($run->id);
     }
 
     public function testADatabaseThatIsNotEmptyIsReplacedWhenThePersonAsksForIt(): void

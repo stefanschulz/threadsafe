@@ -40,6 +40,33 @@ final class SchemaReader
         );
     }
 
+    /** Whether a table or view belongs to the site by its name: it begins with the table prefix (every name does without one). */
+    public function hasPrefix(string $name): bool
+    {
+        $key = $this->db->tableNameKey();
+
+        return str_starts_with($key($name), $key($this->db->settings->prefix));
+    }
+
+    /**
+     * The tables and views whose names do not begin with the table prefix: part of a backup like the others, unless the
+     * profile leaves them out.
+     *
+     * @return list<string> in name order
+     */
+    public function withoutPrefix(): array
+    {
+        $names = array_map(
+            static fn (array $row): string => (string) $row['n'],
+            $this->db->select(
+                "SELECT TABLE_NAME AS n FROM information_schema.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE IN ('BASE TABLE', 'SYSTEM VERSIONED', 'VIEW') ORDER BY TABLE_NAME",
+            ),
+        );
+
+        return $this->db->settings->prefix === '' ? [] : array_values(array_filter($names, fn (string $name): bool => !$this->hasPrefix($name)));
+    }
+
     /**
      * @throws DatabaseError
      */
@@ -118,13 +145,13 @@ final class SchemaReader
     /**
      * Triggers in the order the server runs them: per table, timing and event, then by position.
      *
-     * @return list<array{name: string, sqlMode: string, create: string}>
+     * @return list<array{name: string, table: string, sqlMode: string, create: string}>
      */
     public function triggers(): array
     {
         $result = [];
         foreach ($this->db->select(
-            'SELECT TRIGGER_NAME AS n FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()
+            'SELECT TRIGGER_NAME AS n, EVENT_OBJECT_TABLE AS t FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()
              ORDER BY EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION, ACTION_ORDER, TRIGGER_NAME',
         ) as $row) {
             $name = (string) $row['n'];
@@ -133,7 +160,7 @@ final class SchemaReader
             if ($create === '') {
                 throw new DatabaseError("The server did not return the definition of trigger \"$name\" (missing TRIGGER privilege?).");
             }
-            $result[] = ['name' => $name, 'sqlMode' => (string) ($shown['sql_mode'] ?? ''), 'create' => $create];
+            $result[] = ['name' => $name, 'table' => (string) $row['t'], 'sqlMode' => (string) ($shown['sql_mode'] ?? ''), 'create' => $create];
         }
 
         return $result;

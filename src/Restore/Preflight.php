@@ -33,6 +33,9 @@ final class Preflight
     /** The free space the restore wants beyond the bare size of files and dump. */
     private const float SPACE_MARGIN = 1.1;
 
+    /** How many tables a message names. */
+    private const int NAMED = 20;
+
     /** @var Closure(string): (int|float|false) */
     private readonly Closure $freeSpace;
 
@@ -209,6 +212,19 @@ final class Preflight
                     'A restore never overwrites or drops tables unless you ask it to. Use an empty database or another table prefix, empty it by hand, or choose "delete the existing tables first" (the wizard: a box on the page "Where to restore"; the command: --drop-tables).',
                 );
             }
+            $overwritten = $this->overwritten($source, $db, $settings->prefix);
+            if ($overwritten !== []) {
+                $checks[] = Check::error(
+                    sprintf(
+                        'The database "%s" already has tables or views outside the prefix "%s" that this backup would overwrite: %s%s.',
+                        $settings->name,
+                        $settings->prefix,
+                        implode(', ', array_slice($overwritten, 0, self::NAMED)),
+                        count($overwritten) > self::NAMED ? sprintf(' and %d more', count($overwritten) - self::NAMED) : '',
+                    ),
+                    'A restore never overwrites or drops tables unless you ask it to, and "delete the existing tables first" only reaches the tables of the prefix. Use another database, or rename or delete these yourself if you are sure nothing else needs them.',
+                );
+            }
             $charset = $db->scalar('SELECT DEFAULT_CHARACTER_SET_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()');
             if (is_string($charset) && $charset !== 'utf8mb4') {
                 $checks[] = Check::warning("The default character set of the database is \"$charset\", not utf8mb4. The tables are created with their own character set, so this does not matter for them.");
@@ -288,6 +304,84 @@ final class Preflight
         }
 
         return (int) $largest;
+    }
+
+    /**
+     * The tables and views outside the target's prefix that the import would replace: a backup holds every table of its
+     * database, each file begins with `DROP TABLE IF EXISTS`, and only names with the old prefix get the new one. Those
+     * with the target's prefix are the business of the check above.
+     *
+     * @return list<string> in the spelling of the target database
+     */
+    private function overwritten(BackupSource $source, Connection $db, string $prefix): array
+    {
+        if ($prefix === '') {
+            return [];    // every table has the empty prefix
+        }
+        $key = $db->tableNameKey();
+        $outside = [];
+        foreach ($db->select(
+            'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT LIKE ?',
+            [addcslashes($prefix, '%_\\') . '%'],
+        ) as $row) {
+            $outside[$key((string) $row['TABLE_NAME'])] = (string) $row['TABLE_NAME'];
+        }
+        if ($outside === []) {
+            return [];    // the usual case: an empty database, and the archive need not be read
+        }
+
+        $found = [];
+        foreach ($this->dumpNames($source, $prefix) as $name) {
+            if (isset($outside[$key($name)])) {
+                $found[] = $outside[$key($name)];
+            }
+        }
+        sort($found);
+
+        return array_values(array_unique($found));
+    }
+
+    /**
+     * The names of the tables and views the import of this backup makes, read from the SQL (the file names are shortened).
+     *
+     * @return list<string>
+     */
+    private function dumpNames(BackupSource $source, string $prefix): array
+    {
+        $from = (string) ($source->manifest->database['prefix'] ?? '');
+        $rewriter = $from === $prefix ? null : new PrefixRewriter($from, $prefix);
+        $names = [];
+        try {
+            foreach ($source->parts as $part) {
+                $reader = Parts::open($part, $source->unlock);
+                foreach ($reader->entries() as $entry) {
+                    if ($entry->name === 'db/_views.sql') {
+                        preg_match_all('~^DROP VIEW IF EXISTS `((?:[^`]|``)*)`;$~m', $reader->contents($entry), $views);
+                        foreach ($views[1] as $view) {
+                            $names[] = str_replace('``', '`', $view);
+                        }
+                    } elseif (preg_match('~^db/\d{4,}_.*\.sql$~', $entry->name) === 1) {
+                        $head = '';
+                        $reader->extract($entry, static function (string $chunk) use (&$head, $rewriter, &$names): ?bool {
+                            $head .= $chunk;
+                            if (preg_match('~^DROP TABLE IF EXISTS `(?:[^`]|``)*`;$~m', $head, $statement) !== 1) {
+                                return strlen($head) > 8192 ? false : null;
+                            }
+                            $sql = $rewriter === null ? $statement[0] : $rewriter->rewrite($statement[0]);
+                            $names[] = str_replace('``', '`', substr($sql, strpos($sql, '`') + 1, -2));
+
+                            return false;    // the name is all that is wanted
+                        });
+                    }
+                }
+            }
+        } catch (ZipException | CryptoException) {
+            return $names;    // the extraction will say what is wrong with the part, before anything is imported
+        } finally {
+            Parts::releaseAll();
+        }
+
+        return $names;
     }
 
     /** Views and triggers name tables, so the prefix cannot be rewritten without understanding SQL (docs/PHASE3.md 3.5). */

@@ -27,7 +27,7 @@ use ThreadSafe\Engine\TickOutcome;
  * - **Consistency:** with `snapshot` each tick runs inside `START TRANSACTION WITH CONSISTENT SNAPSHOT`: a run done in one tick is
  *   consistent across all tables ("snapshot"), one that needed several is consistent per tick ("table").
  *
- * Parameters of {@see initialState()}: `directory` (must exist), `snapshot`, `structureOnly` (tables of which no rows are dumped), and for
+ * Parameters of {@see initialState()}: `directory` (must exist), `snapshot`, `structureOnly` (tables of which no rows are dumped), `prefixOnly` (leave out the tables, views and triggers without the table prefix), and for
  * tests `statementBytes`, `bigCellBytes`, `pieceBytes`, `maxPacket` (default: the server's `max_allowed_packet`; cells above it are
  * reported).
  */
@@ -75,6 +75,7 @@ final class Dumper implements Task
             $number('bigCellBytes', self::BIG_CELL_BYTES),
             $number('pieceBytes', self::PIECE_BYTES),
             is_int($parameters['maxPacket'] ?? null) ? max(0, $parameters['maxPacket']) : 0,
+            ($parameters['prefixOnly'] ?? false) === true,
         ))->toArray();
     }
 
@@ -112,6 +113,9 @@ final class Dumper implements Task
                 $s->maxPacket = (int) $this->db->scalar('SELECT @@max_allowed_packet');
             }
             $s->tables = $this->schema->tables();
+            if ($s->prefixOnly) {
+                $s->tables = array_values(array_filter($s->tables, $this->schema->hasPrefix(...)));
+            }
             $s->unsupported = $this->schema->unsupported();
             $s->phase = DumpState::TABLES;
         }
@@ -529,6 +533,9 @@ final class Dumper implements Task
     private function writeViews(DumpState $s): void
     {
         $views = $this->schema->views();
+        if ($s->prefixOnly) {
+            $views = array_values(array_filter($views, fn (array $view): bool => $this->schema->hasPrefix($view['name'])));
+        }
         if ($views === []) {
             return;
         }
@@ -542,6 +549,10 @@ final class Dumper implements Task
     private function writeTriggers(DumpState $s): void
     {
         $triggers = $this->schema->triggers();
+        if ($s->prefixOnly) {
+            // a trigger goes with its table
+            $triggers = array_values(array_filter($triggers, fn (array $trigger): bool => $this->schema->hasPrefix($trigger['table'])));
+        }
         if ($triggers === []) {
             return;
         }

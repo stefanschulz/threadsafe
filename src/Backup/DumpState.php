@@ -66,6 +66,7 @@ final class DumpState
         public readonly int $bigCellBytes,
         public readonly int $pieceBytes,
         public int $maxPacket = 0,
+        public readonly bool $prefixOnly = false,
     ) {
         $this->consistency = $snapshot ? 'snapshot' : 'table';
     }
@@ -83,6 +84,7 @@ final class DumpState
             'bigCellBytes' => $this->bigCellBytes,
             'pieceBytes' => $this->pieceBytes,
             'maxPacket' => $this->maxPacket,
+            'prefixOnly' => $this->prefixOnly,
             'phase' => $this->phase,
             'ticks' => $this->ticks,
             'consistency' => $this->consistency,
@@ -113,6 +115,7 @@ final class DumpState
             self::int($data, 'bigCellBytes'),
             self::int($data, 'pieceBytes'),
             self::int($data, 'maxPacket'),
+            ($data['prefixOnly'] ?? false) === true,    // absent in a run an older version began
         );
         $state->phase = self::string($data, 'phase');
         $state->ticks = self::int($data, 'ticks');

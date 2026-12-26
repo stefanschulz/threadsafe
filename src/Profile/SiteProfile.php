@@ -24,7 +24,7 @@ final readonly class SiteProfile
 {
     public const string ID_PATTERN = '/^[a-z0-9][a-z0-9_-]{0,39}$/D';
 
-    private const array KEYS = ['id', 'name', 'type', 'path', 'database', 'storage', 'excludePaths', 'structureOnlyTables', 'useDefaultFilters', 'compression', 'partSize', 'note', 'schedule', 'retention', 'encryption', 'remote'];
+    private const array KEYS = ['id', 'name', 'type', 'path', 'database', 'storage', 'excludePaths', 'structureOnlyTables', 'useDefaultFilters', 'prefixTablesOnly', 'compression', 'partSize', 'note', 'schedule', 'retention', 'encryption', 'remote'];
 
     /** The website type of a remote profile whose application is not known to this machine (or not told yet). */
     public const string REMOTE_TYPE = 'remote';
@@ -56,6 +56,7 @@ final readonly class SiteProfile
         public ?RetentionSettings $retention = null,
         public ?EncryptionSettings $encryption = null,
         public ?RemoteSettings $remote = null,
+        public bool $prefixTablesOnly = false,
     ) {
     }
 
@@ -115,6 +116,11 @@ final readonly class SiteProfile
             throw new ProfileException('"useDefaultFilters" must be true or false.');
         }
 
+        $prefixTablesOnly = $data['prefixTablesOnly'] ?? false;
+        if (!is_bool($prefixTablesOnly)) {
+            throw new ProfileException('"prefixTablesOnly" must be true or false.');
+        }
+
         $excludePaths = self::strings($data, 'excludePaths');
         foreach ($excludePaths as $pattern) {
             if (($problem = Filters::problem($pattern)) !== null) {
@@ -145,6 +151,7 @@ final readonly class SiteProfile
             RetentionSettings::fromArray($data['retention'] ?? null),
             EncryptionSettings::fromArray($data['encryption'] ?? null),
             $remote,
+            $prefixTablesOnly,
         );
     }
 
@@ -183,6 +190,8 @@ final readonly class SiteProfile
             'partSize' => $this->partSize,
             'note' => $this->note,
             ...$optional,
+            // written only when set, so that a profile that does not use it stays readable by an older version
+            ...($this->prefixTablesOnly ? ['prefixTablesOnly' => true] : []),
         ];
     }
 

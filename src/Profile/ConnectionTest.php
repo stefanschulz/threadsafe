@@ -99,6 +99,7 @@ final class ConnectionTest
                     implode(', ', array_map(static fn (array $o): string => $o['type'] . ' ' . $o['name'], array_slice($unsupported, 0, 5))) . (count($unsupported) > 5 ? ', ...' : ''),
                 ));
             }
+            array_push($checks, ...$this->tablePrefix($db, $profile->prefixTablesOnly));
             $packet = (int) $db->scalar('SELECT @@max_allowed_packet');
             $checks[] = Check::info('max_allowed_packet', self::megabytes($packet) . ' (a cell above that cannot be restored by SQL)');
         } catch (DatabaseError $e) {
@@ -106,6 +107,30 @@ final class ConnectionTest
         }
 
         return $checks;
+    }
+
+    /**
+     * The tables and views that do not have the site's prefix: another application's, or a module's own.
+     *
+     * @return list<Check>
+     */
+    private function tablePrefix(Connection $db, bool $only): array
+    {
+        $prefix = $db->settings->prefix;
+        $schema = new SchemaReader($db);
+        $without = $schema->withoutPrefix();
+        if ($without === []) {
+            return [];
+        }
+        $names = implode(', ', array_slice($without, 0, 20)) . (count($without) > 20 ? sprintf(' and %d more', count($without) - 20) : '');
+        if (!$only) {
+            return [Check::info('Table prefix', sprintf('%d table(s) or view(s) do not begin with "%s" and are part of the backup: %s. A profile setting leaves them out; keep them if a module of the site made them.', count($without), $prefix, $names))];
+        }
+        if (array_filter($schema->tables(), $schema->hasPrefix(...)) === []) {
+            return [Check::failure('Table prefix', sprintf('No table begins with "%s", and the profile backs up only those: the backup would hold no table. Correct the prefix, or switch the setting off.', $prefix))];
+        }
+
+        return [Check::info('Table prefix', sprintf('%d table(s) or view(s) do not begin with "%s" and are left out of the backup: %s.', count($without), $prefix, $names))];
     }
 
     private function privileges(Connection $db, DatabaseSettings $settings): Check

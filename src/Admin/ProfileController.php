@@ -93,7 +93,8 @@ final class ProfileController
         ] : [
             'Database' => $database,
             'Filters' => ($profile->useDefaultFilters ? 'the defaults of the type' : 'no defaults')
-                . ($profile->excludePaths === [] ? '' : ', also leaving out ' . implode(', ', $profile->excludePaths)),
+                . ($profile->excludePaths === [] ? '' : ', also leaving out ' . implode(', ', $profile->excludePaths))
+                . ($profile->prefixTablesOnly ? '; only the tables with the table prefix' : ''),
             'Structure only' => $profile->structureOnlyTables === [] ? '-' : implode(', ', $profile->structureOnlyTables),
             'Encryption' => $profile->encryption === null ? 'none' : 'for ' . count($profile->encryption->recipients) . ' public key' . (count($profile->encryption->recipients) === 1 ? '' : 's') . ' (' . implode(', ', array_map(static fn (string $key): string => substr($key, 0, 12) . '...' . substr($key, -6), $profile->encryption->recipients)) . ')',
             'Archives' => 'compression ' . $profile->compression . ($profile->partSize === null ? ', one archive' : ', parts of ' . round($profile->partSize / 1048576) . ' MB'),
@@ -441,6 +442,7 @@ final class ProfileController
             . View::checkbox('default_filters', 'Use the filters of the website type', $values['default_filters'] === '1', 'The type knows what a backup does not need: caches, logs, temporary files and the tables of statistics. With the tick these are left out; without it nothing is left out except what you list below, and the backup gets larger.')
             . View::textarea('exclude', 'Leave out also', $values['exclude'], 4, 'Paths and patterns relative to the site directory, one per line, e.g. var/cache or *.log. They are left out on top of the filters of the type when the box above is ticked, and on their own when it is not.')
             . View::textarea('structure_only', 'Tables of which only the structure is kept', $values['structure_only'], 3, 'The table is made again empty by a restore: its rows are not backed up. One per line, with or without the table prefix. Like the paths above: on top of the type\'s own list when the box is ticked, on their own when it is not.')
+            . View::checkbox('prefix_only', 'Back up only the tables with the table prefix', $values['prefix_only'] === '1', 'Without the tick every table of the database is backed up, also those of another application that shares it; a restore refuses to overwrite one that is there. With the tick, tables, views and triggers without the prefix are left out: check that no module of the site keeps its data in one ("Test" names them).')
             . View::help('How the filters work', '<p>A backup contains everything in the site directory and every table of the database, <strong>minus what is filtered</strong>. There are two lists, and each is the sum of two parts:</p>'
                 . '<table><thead><tr><th>Box "Use the filters of the website type"</th><th>Left out of the files</th><th>Only the structure of these tables</th></tr></thead><tbody>'
                 . '<tr><td>ticked</td><td>the type\'s paths <strong>and</strong> "Leave out also"</td><td>the type\'s tables <strong>and</strong> yours</td></tr>'
@@ -500,6 +502,9 @@ final class ProfileController
         }
         if ($lines($values['structure_only'] ?? '') > 0) {
             $filters[] = $lines($values['structure_only']) . ' tables structure only';
+        }
+        if (($values['prefix_only'] ?? '0') === '1') {
+            $filters[] = 'only the tables with the prefix';
         }
 
         $automation = ProfileForm::automationSummary($values);

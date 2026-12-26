@@ -30,18 +30,18 @@ final class RequestBuilder extends BaseRequestBuilder
     /** The column that holds the identifier of a post, which looks like an address and is not one. */
     public const string GUID = 'posts.guid';
 
-    public function build(array $settings): MigrationRequest
+    public function build(array $settings, ?array $tables = null): MigrationRequest
     {
-        $tables = $settings['skipTables'] ?? [];
-        if (is_array($tables)) {
-            $settings['skipTables'] = array_values(array_unique([...$tables, ...Resources::strings('wordpress/backup-defaults.json', 'structureOnlyTables')]));
+        $skipped = $settings['skipTables'] ?? [];
+        if (is_array($skipped)) {
+            $settings['skipTables'] = array_values(array_unique([...$skipped, ...Resources::strings('wordpress/backup-defaults.json', 'structureOnlyTables')]));
         }
         $columns = $settings['skipColumns'] ?? [];
         if (is_array($columns) && ($settings['includeGuid'] ?? false) !== true) {
             $settings['skipColumns'] = array_values(array_unique([...$columns, self::GUID]));
         }
 
-        return parent::build($settings);
+        return parent::build($settings, $tables);
     }
 
     protected function extraKeys(): array

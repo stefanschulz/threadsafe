@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadSafe\Database;
 
+use Closure;
 use Throwable;
 
 /**
@@ -81,6 +82,17 @@ final class Connection
         $prefix = $this->settings->prefix;
 
         return $prefix !== '' && str_starts_with($table, $prefix) ? substr($table, strlen($prefix)) : $table;
+    }
+
+    /**
+     * A table name in the form two names are compared in: a server that does not tell names apart by their case
+     * (`lower_case_table_names`, the rule on Windows and macOS) lists them in its own spelling.
+     *
+     * @return Closure(string): string
+     */
+    public function tableNameKey(): Closure
+    {
+        return (int) $this->scalar('SELECT @@lower_case_table_names') !== 0 ? strtolower(...) : strval(...);
     }
 
     /** A value as a quoted SQL string literal, for the few places that build a condition as text. */

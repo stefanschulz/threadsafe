@@ -31,6 +31,15 @@ final class SiteProfileTest extends TestCase
         self::assertSame('', $profile->note);
     }
 
+    public function testLeavingOutTheTablesWithoutThePrefixIsASettingThatIsOnlyWrittenWhenSet(): void
+    {
+        self::assertFalse(SiteProfile::fromArray(self::minimal())->prefixTablesOnly, 'every table is backed up by default');
+        $only = SiteProfile::fromArray([...self::minimal(), 'prefixTablesOnly' => true]);
+        self::assertTrue($only->prefixTablesOnly);
+        self::assertTrue($only->toArray()['prefixTablesOnly']);
+        self::assertArrayNotHasKey('prefixTablesOnly', $only->with(['prefixTablesOnly' => false])->toArray(), 'an older version can still read the profile');
+    }
+
     public function testRoundTripThroughData(): void
     {
         $data = [
@@ -201,6 +210,7 @@ final class SiteProfileTest extends TestCase
         yield 'part size too small' => [['partSize' => 1000], 'partSize'];
         yield 'part size as text' => [['partSize' => '2G'], 'partSize'];
         yield 'default filters as text' => [['useDefaultFilters' => 'yes'], 'useDefaultFilters'];
+        yield 'prefix tables only as text' => [['prefixTablesOnly' => 'yes'], 'prefixTablesOnly'];
         yield 'exclude not a list' => [['excludePaths' => 'var/cache'], 'list of strings'];
         yield 'exclude with number' => [['excludePaths' => [5]], 'list of strings'];
         yield 'exclude with two slashes in front' => [['excludePaths' => ['//var/cache']], 'may start with one slash'];

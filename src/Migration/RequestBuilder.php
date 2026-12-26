@@ -98,11 +98,12 @@ abstract class RequestBuilder
 
     /**
      * @param array<string, mixed> $settings
+     * @param list<string>|null    $tables   the tables a restore imported ({@see MigrationRequest::$tables}); null for a migration
      *
      * @throws InvalidArgumentException a setting is missing or invalid
      * @throws GuardFailed              the current domain cannot be found out
      */
-    public function build(array $settings): MigrationRequest
+    public function build(array $settings, ?array $tables = null): MigrationRequest
     {
         $known = [...self::COMMON_KEYS, ...$this->extraKeys()];
         foreach (array_keys($settings) as $key) {
@@ -157,6 +158,7 @@ abstract class RequestBuilder
             'selfTest' => $this->boolean($settings, 'selfTest', true),
             'selfTestUrl' => $this->selfTestUrl($settings),
             'selfTestInsecure' => $this->boolean($settings, 'selfTestInsecure', false),
+            'tables' => $tables,
         ]);
     }
 

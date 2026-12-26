@@ -312,6 +312,23 @@ final class RestoreRun implements Task
     }
 
     /**
+     * The tables this restore imported, which the adaptation may rewrite (the database may be shared). Null when the import of
+     * the state was started by a version that did not record them: then the prefix of the site sets the limit.
+     *
+     * @param array<string, mixed> $state
+     *
+     * @return list<string>|null
+     */
+    private static function importedTables(array $state): ?array
+    {
+        if (!isset($state['import'])) {
+            return [];
+        }
+
+        return isset($state['import']['tables']) ? array_values((array) $state['import']['tables']) : null;
+    }
+
+    /**
      * The tables of the target's prefix are deleted, after the files are unpacked (a restore that fails early leaves the database alone) and before
      * the first statement of the import. Only asked for by the person; the preflight named what goes.
      *
@@ -338,7 +355,7 @@ final class RestoreRun implements Task
         $type = $this->plugins->get((string) $state['type']);
         try {
             $builder = $type->requestBuilder();
-            $request = $builder->build(['root' => $state['root']] + (array) $state['settings']);
+            $request = $builder->build(['root' => $state['root']] + (array) $state['settings'], self::importedTables($state));
         } catch (InvalidArgumentException | GuardFailed $e) {
             throw new RestoreException('The files and the database are restored, but the adaptation cannot start: ' . $e->getMessage(), ExitCode::StepFailed, $e);
         }

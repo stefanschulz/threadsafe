@@ -252,6 +252,25 @@ final class ProfileAndBackupCommandTest extends TestCase
         self::assertNull((new ProfileStore($this->data . '/profiles'))->load('blog')->schedule, 'nothing was stored');
     }
 
+    public function testTheTablesWithoutThePrefixCanBeLeftOutAndTakenBack(): void
+    {
+        $this->add();
+        $stored = fn (): array => (array) json_decode((string) file_get_contents($this->data . '/profiles/blog.json'), true);
+        self::assertArrayNotHasKey('prefixTablesOnly', $stored());
+
+        [$code, , $stderr] = $this->cli(['profile', 'edit', 'blog', '--prefix-tables-only']);
+        self::assertSame(0, $code, $stderr);
+        self::assertTrue($stored()['prefixTablesOnly'] ?? false);
+        self::assertStringContainsString('only those that begin with the table prefix', $this->cli(['profile', 'show', 'blog'])[1]);
+
+        [$code] = $this->cli(['profile', 'edit', 'blog', '--prefix-tables-only', '--all-tables']);
+        self::assertNotSame(0, $code, 'the two contradict each other');
+
+        [$code, , $stderr] = $this->cli(['profile', 'edit', 'blog', '--all-tables']);
+        self::assertSame(0, $code, $stderr);
+        self::assertArrayNotHasKey('prefixTablesOnly', $stored());
+    }
+
     public function testShowAndListAsJsonNeverContainThePassword(): void
     {
         $password = $this->tempDirectory() . '/pw';

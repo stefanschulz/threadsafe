@@ -17,7 +17,7 @@ use ThreadSafe\Web\Request;
  */
 final class ProfileForm
 {
-    public const array FIELDS = ['id', 'name', 'type', 'path', 'storage', 'note', 'db_mode', 'db_host', 'db_port', 'db_name', 'db_user', 'db_prefix', 'db_driver', 'exclude', 'structure_only', 'default_filters', 'compression', 'part_size', 'keep', 'max_age_days', 'max_size', 'recipients'];
+    public const array FIELDS = ['id', 'name', 'type', 'path', 'storage', 'note', 'db_mode', 'db_host', 'db_port', 'db_name', 'db_user', 'db_prefix', 'db_driver', 'exclude', 'structure_only', 'default_filters', 'prefix_only', 'compression', 'part_size', 'keep', 'max_age_days', 'max_size', 'recipients'];
 
     /** The fields that a form without the schedule and retention sections does not send; absent, they leave the profile as it is. */
     private const array OPTIONAL = ['keep', 'max_age_days', 'max_size', 'recipients'];
@@ -28,7 +28,7 @@ final class ProfileForm
     public static function defaults(string $type = ''): array
     {
         return ['id' => '', 'name' => '', 'type' => $type, 'path' => '', 'storage' => '', 'note' => '', 'db_mode' => 'site', 'db_host' => 'localhost', 'db_port' => '3306',
-            'db_name' => '', 'db_user' => '', 'db_prefix' => '', 'db_driver' => DatabaseSettings::AUTO, 'exclude' => '', 'structure_only' => '', 'default_filters' => '1', 'compression' => '6', 'part_size' => '', 'keep' => '', 'max_age_days' => '', 'max_size' => '', 'recipients' => ''] + ScheduleFields::values(null);
+            'db_name' => '', 'db_user' => '', 'db_prefix' => '', 'db_driver' => DatabaseSettings::AUTO, 'exclude' => '', 'structure_only' => '', 'default_filters' => '1', 'prefix_only' => '0', 'compression' => '6', 'part_size' => '', 'keep' => '', 'max_age_days' => '', 'max_size' => '', 'recipients' => ''] + ScheduleFields::values(null);
     }
 
     /**
@@ -45,6 +45,7 @@ final class ProfileForm
         $values['exclude'] = implode("\n", $profile->excludePaths);
         $values['structure_only'] = implode("\n", $profile->structureOnlyTables);
         $values['default_filters'] = $profile->useDefaultFilters ? '1' : '0';
+        $values['prefix_only'] = $profile->prefixTablesOnly ? '1' : '0';
         $values['compression'] = (string) $profile->compression;
         $values['part_size'] = $profile->partSize === null ? '' : self::formatSize($profile->partSize);
         $values = ScheduleFields::values($profile->schedule) + $values;
@@ -79,6 +80,7 @@ final class ProfileForm
             $values[$field] = str_replace("\r\n", "\n", $request->post($field) ?? '');
         }
         $values['default_filters'] = $request->post('default_filters') === '1' ? '1' : '0';
+        $values['prefix_only'] = $request->post('prefix_only') === '1' ? '1' : '0';
 
         return $values + ScheduleFields::fromRequest($request);
     }
@@ -112,6 +114,7 @@ final class ProfileForm
             'excludePaths' => self::lines($values['exclude'] ?? ''),
             'structureOnlyTables' => self::lines($values['structure_only'] ?? ''),
             'useDefaultFilters' => ($values['default_filters'] ?? '1') === '1',
+            'prefixTablesOnly' => ($values['prefix_only'] ?? '0') === '1',
         ];
         if ($data['name'] === '') {
             $data['name'] = $data['id'];

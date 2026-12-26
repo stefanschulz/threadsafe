@@ -30,7 +30,7 @@ final class UploadedBackup
      *
      * @return list<string> the files in $upload
      */
-    public static function make(string $work, string $upload, string $database, string $password, ?callable $prepare = null, ?int $partSize = null): array
+    public static function make(string $work, string $upload, string $database, string $password, ?callable $prepare = null, ?int $partSize = null, string $prefix = ''): array
     {
         $site = $work . '/site';
         mkdir($site, 0777, true);
@@ -42,7 +42,7 @@ final class UploadedBackup
         $profiles = new ProfileStore($data . '/profiles');
         $profiles->save(SiteProfile::fromArray([
             'id' => 'shop', 'type' => 'generic', 'path' => $site, 'storage' => $work . '/storage',
-            'database' => ['host' => 'db', 'port' => 3306, 'name' => $database, 'user' => 'root', 'password' => $password, 'prefix' => '', 'driver' => 'pdo'],
+            'database' => ['host' => 'db', 'port' => 3306, 'name' => $database, 'user' => 'root', 'password' => $password, 'prefix' => $prefix, 'driver' => 'pdo'],
         ]));
         $executor = new Executor(new RunStore($data . '/runs'), new BackupRun($profiles, PluginRegistry::load(), $data), static fn (): Budget => Budget::unlimited());
         $run = $executor->execute($executor->start(['profile' => 'shop'] + ($partSize === null ? [] : ['partSize' => $partSize]))->id);

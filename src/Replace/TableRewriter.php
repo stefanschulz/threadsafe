@@ -144,6 +144,24 @@ final class TableRewriter
         return $result;
     }
 
+    /**
+     * How many rows of a table mention the old domain, without changing anything: for a table that is not rewritten.
+     *
+     * @param list<string> $skipColumns
+     */
+    public function mentions(TableInfo $table, array $skipColumns = []): TableRewriteResult
+    {
+        $result = new TableRewriteResult($table->name);
+        $columns = array_values(array_diff($table->textColumns, $skipColumns));
+        $result->mentionsOutside = 0;
+        if ($columns !== []) {
+            [$sql, $parameters] = $this->candidateCondition($columns, '');
+            $result->mentionsOutside = (int) $this->db->scalar('SELECT COUNT(*) FROM ' . $this->db->quote($table->name) . ' WHERE ' . $sql, $parameters);
+        }
+
+        return $result;
+    }
+
     /** The value rewriter for a column of a known format; null = the one that detects the format. */
     private function rewriterFor(?string $form): ValueRewriter
     {
