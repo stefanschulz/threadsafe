@@ -293,7 +293,7 @@ contains customer data, so:
 ## 12. The generic website type
 
 `migrate generic` is for a site ThreadSafe knows nothing about. It does what needs no knowledge of the application: it replaces
-the old domain in **every text column of the site's tables** (which those are: section 3; serialized PHP and JSON stay valid; the
+the old domain in **every text column of the site's tables** (which those are: section 3; `JSON` columns included, generated columns follow by themselves; serialized PHP and JSON stay valid; the
 [replacement rules](PHASE1.md) are the same) and, with `--to`, checks that the home page of the migrated site answers (no redirect
 loop, no redirect to another host, no links to the old domain). It rewrites **no files**, adjusts no configuration and clears
 no caches: that stays with the owner of the site.

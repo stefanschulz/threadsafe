@@ -156,6 +156,22 @@ final class SharedDatabaseRestoreTest extends IntegrationTestCase
         self::assertStringNotContainsString('live.example', $this->contents('wp_log'));
     }
 
+    /** `JSON` is a type of its own on MySQL and `longtext` on MariaDB; a generated column cannot be written and follows by itself. */
+    public function testTheDomainIsReplacedInJsonColumnsAndGeneratedColumnsAreLeftToTheServer(): void
+    {
+        $site = $this->makeSite('generic', 'wp_');
+        $this->admin->exec("CREATE TABLE wp_meta (id INT NOT NULL PRIMARY KEY, doc JSON NOT NULL, url VARCHAR(255) NOT NULL, copy VARCHAR(255) AS (CONCAT(url, 'copy')) STORED) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $this->admin->prepare('INSERT INTO wp_meta (id, doc, url) VALUES (1, ?, ?)')->execute(['{"u": "https://live.example/a", "n": [1, "http://live.example/b"]}', 'https://live.example/c']);
+
+        $report = $this->adapt('generic', $site, null);
+
+        $row = $this->admin->query('SELECT doc, url, copy FROM wp_meta')?->fetch(PDO::FETCH_ASSOC);
+        self::assertIsArray($row);
+        self::assertEquals(['u' => 'https://stage.example/a', 'n' => [1, 'http://stage.example/b']], json_decode((string) $row['doc'], true));
+        self::assertSame('https://stage.example/ccopy', $row['copy']);
+        self::assertStringContainsString('wp_meta.doc', $report);
+    }
+
     // ------------------------------------------------------------------------------------------------------ the sites
 
     /** Makes the files and tables of a live site of this type and backs them up; returns the first part of the backup. */
