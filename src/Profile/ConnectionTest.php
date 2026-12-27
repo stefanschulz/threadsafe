@@ -12,6 +12,7 @@ use ThreadSafe\Database\Connection;
 use ThreadSafe\Database\ConnectionFailed;
 use ThreadSafe\Database\DatabaseError;
 use ThreadSafe\Database\DatabaseSettings;
+use ThreadSafe\Database\SchemaInspector;
 use ThreadSafe\Plugin\PluginRegistry;
 
 /**
@@ -89,7 +90,7 @@ final class ConnectionTest
         $checks[] = $this->snapshot($db);
 
         try {
-            $facts = $db->select("SELECT COUNT(*) AS n, IFNULL(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS b FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'")[0] ?? ['n' => 0, 'b' => 0];
+            $facts = $db->select("SELECT COUNT(*) AS n, IFNULL(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS b FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE IN (" . SchemaInspector::TABLE_TYPES . ")")[0] ?? ['n' => 0, 'b' => 0];
             $checks[] = Check::info('Database size', sprintf('%d tables, about %s', (int) $facts['n'], self::megabytes((int) $facts['b'])));
             $unsupported = (new SchemaReader($db))->unsupported();
             if ($unsupported !== []) {

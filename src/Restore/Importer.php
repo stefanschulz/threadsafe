@@ -8,6 +8,7 @@ use RuntimeException;
 use ThreadSafe\Backup\SqlWriter;
 use ThreadSafe\Database\Connection;
 use ThreadSafe\Database\DatabaseError;
+use ThreadSafe\Database\SchemaInspector;
 use ThreadSafe\Engine\Budget;
 use ThreadSafe\Engine\TickOutcome;
 
@@ -31,6 +32,9 @@ final class Importer
 
     /** What the marker says while a tick is at work. */
     private const string WORKING = 'working';
+
+    /** How often an import starts over because its tables are gone, without getting any further, before it gives up. */
+    private const int EMPTIED_LIMIT = 3;
 
     /** Warnings of the server that mean a value was changed or lost: packet overflow, truncation, out of range, incorrect value, too long, NULL for NOT NULL. */
     private const array DATA_LOSS_CODES = [1301, 1265, 1292, 1264, 1366, 1406, 1263];
@@ -79,6 +83,8 @@ final class Importer
             'delimiter' => ';',
             'statements' => 0,
             'restarts' => 0,
+            'emptied' => 0,
+            'furthest' => 0,
             'firstTable' => null,
             'lastTable' => null,
             'tables' => [],
@@ -170,6 +176,8 @@ final class Importer
         $lastTable = $state['lastTable'] ?? null;
         // the tables made so far; a state of an older version has no list, and a partial one would be worse than none
         $tables = isset($state['tables']) ? array_fill_keys((array) $state['tables'], true) : null;
+        $emptied = (int) ($state['emptied'] ?? 0);
+        $furthest = (int) ($state['furthest'] ?? 0);
         if ($file > 0 && $file < count($files) && !$this->tablesExist($firstTable, $lastTable)) {
             // The tables made so far are not there: the database was emptied or replaced while the restore waited (the person fixed the
             // cause of a failure by starting with a fresh database). Every file begins with DROP TABLE IF EXISTS, so doing it all again is safe.
@@ -179,6 +187,9 @@ final class Importer
             $done = 0;
             $firstTable = $lastTable = null;
             ++$restarts;
+            if (++$emptied > self::EMPTIED_LIMIT) {
+                throw new ImportException('The tables that the import had made disappeared ' . $emptied . ' times before it got any further: something else is changing this database. Stop it, or restore into another database.');
+            }
         }
 
         $marker = $directory . '/' . self::MARKER;
@@ -244,6 +255,9 @@ final class Importer
         $state['delimiter'] = $delimiter;
         $state['statements'] = $statements;
         $state['restarts'] = $restarts;
+        // only getting further than ever before clears the count of the times the tables were gone
+        $state['emptied'] = $file > $furthest ? 0 : $emptied;
+        $state['furthest'] = max($file, $furthest);
         $state['firstTable'] = $firstTable;
         $state['lastTable'] = $lastTable;
         if ($tables !== null) {
@@ -264,7 +278,7 @@ final class Importer
             return true;
         }
         $found = $this->db->select(
-            "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN (" . implode(', ', array_fill(0, count($names), '?')) . ')',
+            "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE IN (" . SchemaInspector::TABLE_TYPES . ") AND TABLE_NAME IN (" . implode(', ', array_fill(0, count($names), '?')) . ')',
             $names,
         );
 

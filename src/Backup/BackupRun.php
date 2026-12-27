@@ -17,6 +17,7 @@ use ThreadSafe\Crypto\ScryptRecipient;
 use ThreadSafe\Crypto\X25519Recipient;
 use ThreadSafe\Database\Connection;
 use ThreadSafe\Database\DatabaseError;
+use ThreadSafe\Database\SchemaInspector;
 use ThreadSafe\Engine\Budget;
 use ThreadSafe\Engine\Task;
 use ThreadSafe\Engine\TickOutcome;
@@ -327,7 +328,7 @@ final class BackupRun implements Task
         $db = $context->db();
         if ($db !== null) {
             try {
-                $databaseBytes = (int) $db->scalar("SELECT IFNULL(SUM(DATA_LENGTH + INDEX_LENGTH), 0) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'");
+                $databaseBytes = (int) $db->scalar("SELECT IFNULL(SUM(DATA_LENGTH + INDEX_LENGTH), 0) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE IN (" . SchemaInspector::TABLE_TYPES . ")");
             } catch (DatabaseError) {
                 $databaseBytes = 0;
             }

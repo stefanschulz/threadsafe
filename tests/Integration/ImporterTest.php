@@ -210,6 +210,56 @@ final class ImporterTest extends IntegrationTestCase
         self::assertGreaterThan(15, $lose, 'a tick per statement');
     }
 
+    /** The first and the last table of the import, by which it knows that its tables are still there, are versioned ones. */
+    public function testSystemVersionedTablesAreNotTakenForAnEmptiedDatabase(): void
+    {
+        if (!str_contains((string) $this->value('SELECT VERSION()'), 'MariaDB')) {
+            self::markTestSkipped('MySQL has no system versioned tables.');
+        }
+        $this->admin->exec("CREATE DATABASE `{$this->source}` CHARACTER SET utf8mb4");
+        foreach (['a_log' => ' WITH SYSTEM VERSIONING', 'middle' => '', 'z_log' => ' WITH SYSTEM VERSIONING'] as $table => $versioning) {
+            $this->admin->exec("CREATE TABLE `{$this->source}`.`$table` (n int NOT NULL PRIMARY KEY, body varchar(200)) ENGINE=InnoDB$versioning");
+            for ($n = 1; $n <= 6; ++$n) {
+                $this->admin->exec("INSERT INTO `{$this->source}`.`$table` VALUES ($n, REPEAT('x', 100))");
+            }
+        }
+        $directory = $this->dump($this->source, ['statementBytes' => 300]);
+        $this->admin->exec("CREATE DATABASE `{$this->copy}` CHARACTER SET utf8mb4");
+
+        $state = (new Importer($this->open($this->copy, 'pdo')))->initialState(['directory' => $directory]);
+        $ticks = 0;
+        do {
+            $outcome = (new Importer($this->open($this->copy, 'pdo')))->tick($state, new Budget(0.0));
+            $state = $outcome->state;
+            self::assertSame(0, $state['restarts'], "after tick $ticks");
+            self::assertLessThan(200, ++$ticks, 'the import ends');
+        } while (!$outcome->finished);
+
+        foreach (['a_log', 'middle', 'z_log'] as $table) {
+            self::assertSame($this->value("SELECT COUNT(*) FROM `{$this->source}`.`$table`"), $this->value("SELECT COUNT(*) FROM `{$this->copy}`.`$table`"), $table);
+        }
+    }
+
+    /** Tables that vanish again and again (something else empties the database) end the import with a message, not never. */
+    public function testAnImportWhoseTablesKeepVanishingStops(): void
+    {
+        $directory = $this->tempDirectory();
+        foreach (['0001_a.sql' => 'a', '0002_b.sql' => 'b'] as $file => $table) {
+            file_put_contents("$directory/$file", "DROP TABLE IF EXISTS `$table`;\nCREATE TABLE `$table` (n int) ENGINE=InnoDB;\nINSERT INTO `$table` VALUES (1);\nINSERT INTO `$table` VALUES (2);\n");
+        }
+        $this->admin->exec("CREATE DATABASE `{$this->copy}` CHARACTER SET utf8mb4");
+        $state = (new Importer($this->open($this->copy, 'pdo')))->initialState(['directory' => $directory]);
+
+        $this->expectException(ImportException::class);
+        $this->expectExceptionMessage('disappeared');
+        for ($tick = 0; $tick < 200; ++$tick) {
+            $state = (new Importer($this->open($this->copy, 'pdo')))->tick($state, new Budget(0.0))->state;
+            if ($state['file'] === 1) {
+                $this->admin->exec("DROP TABLE IF EXISTS `{$this->copy}`.`a`, `{$this->copy}`.`b`");
+            }
+        }
+    }
+
     public function testAnErrorNamesTheFileAndThePositionButNotTheValues(): void
     {
         $directory = $this->tempDirectory();

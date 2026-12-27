@@ -140,6 +140,22 @@ final class SharedDatabaseRestoreTest extends IntegrationTestCase
         self::assertMatchesRegularExpression('/1 row\(s\) mention the domain, but the name of the table does not begin with the table prefix[^"]*"[^}]*crm_notes/', $report);
     }
 
+    public function testTheDomainIsReplacedInASystemVersionedTable(): void
+    {
+        $version = (string) $this->admin->query('SELECT VERSION()')?->fetchColumn();
+        if (!str_contains($version, 'MariaDB')) {
+            self::markTestSkipped('MySQL has no system versioned tables.');
+        }
+        $site = $this->makeSite('generic', 'wp_');
+        $this->admin->exec('CREATE TABLE wp_log (id INT NOT NULL PRIMARY KEY, body TEXT NOT NULL) ENGINE=InnoDB WITH SYSTEM VERSIONING');
+        $this->insert('wp_log', [1, 'http://live.example/x']);
+
+        $this->adapt('generic', $site, null);
+
+        self::assertStringContainsString('stage.example', $this->contents('wp_log'));
+        self::assertStringNotContainsString('live.example', $this->contents('wp_log'));
+    }
+
     // ------------------------------------------------------------------------------------------------------ the sites
 
     /** Makes the files and tables of a live site of this type and backs them up; returns the first part of the backup. */

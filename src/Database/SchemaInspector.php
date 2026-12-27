@@ -10,6 +10,9 @@ namespace ThreadSafe\Database;
  */
 final class SchemaInspector
 {
+    /** The `TABLE_TYPE`s of what holds rows of its own, as a list for SQL: MariaDB lists a system versioned table under a type of its own. */
+    public const string TABLE_TYPES = "'BASE TABLE', 'SYSTEM VERSIONED'";
+
     private const array TEXT_TYPES = ['char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext'];
 
     public function __construct(private readonly Connection $db)
@@ -24,7 +27,7 @@ final class SchemaInspector
         $tables = [];
         foreach ($this->db->select(
             "SELECT TABLE_NAME AS t, IFNULL(TABLE_ROWS, 0) AS r FROM information_schema.TABLES
-             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME",
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE IN (" . self::TABLE_TYPES . ") ORDER BY TABLE_NAME",
         ) as $row) {
             $tables[(string) $row['t']] = ['rows' => (int) $row['r'], 'text' => [], 'pk' => [], 'limits' => []];
         }
