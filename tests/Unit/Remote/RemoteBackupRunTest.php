@@ -7,6 +7,7 @@ namespace ThreadSafe\Tests\Unit\Remote;
 use PHPUnit\Framework\TestCase;
 use ThreadSafe\App\BackupService;
 use ThreadSafe\App\CatalogService;
+use ThreadSafe\Backup\BackupName;
 use ThreadSafe\Backup\BackupState;
 use ThreadSafe\Core\Exception\GuardFailed;
 use ThreadSafe\Core\Exception\StepFailed;
@@ -107,7 +108,7 @@ final class RemoteBackupRunTest extends TestCase
     /** @return list<string> the files in the storage that belong to a backup (the protection files of the storage are not) */
     private function backupFiles(): array
     {
-        return array_values(array_filter(array_map('basename', glob($this->storage . '/*') ?: []), static fn (string $file): bool => \ThreadSafe\Backup\BackupName::fromFile($file) !== null));
+        return array_values(array_filter(array_map('basename', glob($this->storage . '/*') ?: []), static fn (string $file): bool => BackupName::fromFile($file) !== null));
     }
 
     /** @return list<string> the actions that were asked of the agent, in order */
@@ -232,7 +233,7 @@ final class RemoteBackupRunTest extends TestCase
         $this->host->transport->log = [];
         $service = $this->service();
 
-        $this->runToTheEnd($service, $service->startWeb('shop'));
+        $this->runToTheEnd($service, $service->startScheduled('shop', false));
 
         self::assertNotContains('start', $this->asked(), 'no new backup was made on the site');
         $result = $service->result($service->find($service->runs()[0]->id)) ?? [];
@@ -249,10 +250,48 @@ final class RemoteBackupRunTest extends TestCase
         $this->host->transport->log = [];
         $service = $this->service();
 
-        $this->runToTheEnd($service, $service->startWeb('shop'));
+        $this->runToTheEnd($service, $service->startScheduled('shop', false));
 
         self::assertContains('start', $this->asked());
         self::assertFalse(($service->result($service->find($service->runs()[0]->id)) ?? [])['caughtUp']);
+    }
+
+    /** Asked for by a person or a program, a backup is of the site as it is now, whatever an earlier transfer left there. */
+    public function testABackupAskedForIsMadeNewThoughTheSiteStillHoldsAnEarlierOne(): void
+    {
+        foreach (['startWeb', 'startRequested'] as $door) {
+            $left = $this->host->backup();
+            file_put_contents($this->host->site . '/page.txt', "changed before $door");
+            $this->host->now += 20 * 3600;
+            $asked = $this->host->now;
+            $service = $this->service();
+
+            $run = $door === 'startWeb' ? $service->startWeb('shop') : $service->startRequested('shop', false);
+            $this->runToTheEnd($service, $run);
+
+            $result = $service->result($service->find($run->id)) ?? [];
+            $name = BackupName::parse((string) ($result['backup'] ?? ''));
+            self::assertNotNull($name, $door);
+            self::assertNotSame($left, $name->base(), $door);
+            self::assertFalse($result['caughtUp'], $door);
+            self::assertGreaterThanOrEqual($asked, $name->time->getTimestamp(), $door);
+            $part = (new \ThreadSafe\Storage\BackupCatalog(new \ThreadSafe\Storage\LocalStorage($this->storage)))->archiveParts($name)[0] ?? '';
+            self::assertSame("changed before $door", shell_exec('unzip -p ' . escapeshellarg((string) $part) . " '*page.txt'"), $door);
+        }
+    }
+
+    /** A run that was already going on at the site may have read the files before the backup was asked for. */
+    public function testARunThatWasGoingOnAtTheSiteIsFinishedAndThenANewBackupIsMade(): void
+    {
+        $this->host->client()->start();   // begun before, and left unfinished
+        $this->host->transport->log = [];
+        $service = $this->service();
+        $run = $service->startRequested('shop', false);
+
+        $this->runToTheEnd($service, $run);
+
+        self::assertSame(2, count(array_keys($this->asked(), 'start', true)), 'the run that went on was taken up, then another was started');
+        self::assertCount(1, $this->catalog()->backups('shop'), 'only the new one is fetched');
     }
 
     // ------------------------------------------------------------------------------------------------- what will not pass
@@ -365,7 +404,7 @@ final class RemoteBackupRunTest extends TestCase
         $service = $this->service();
 
         try {
-            $this->runToTheEnd($service, $service->startWeb('shop'));
+            $this->runToTheEnd($service, $service->startScheduled('shop', false));
             self::fail('a bad name must be refused');
         } catch (GuardFailed $e) {
             self::assertStringContainsString('does not belong to the backup', $e->getMessage());
@@ -384,7 +423,7 @@ final class RemoteBackupRunTest extends TestCase
         $service = $this->service();
 
         try {
-            $this->runToTheEnd($service, $service->startWeb('shop'));
+            $this->runToTheEnd($service, $service->startScheduled('shop', false));
             self::fail('a sidecar file of that size must be refused');
         } catch (GuardFailed $e) {
             self::assertStringContainsString('sidecar file of', $e->getMessage());
@@ -503,7 +542,7 @@ final class RemoteBackupRunTest extends TestCase
         $this->host->transport->log = [];
         $service = $this->service();
 
-        $this->runToTheEnd($service, $service->startWeb('shop'));
+        $this->runToTheEnd($service, $service->startScheduled('shop', false));
 
         self::assertContains('start', $this->asked(), 'a new backup was made instead');
         self::assertFileDoesNotExist($this->storage . '/' . $left . '.json');
@@ -519,12 +558,12 @@ final class RemoteBackupRunTest extends TestCase
         file_put_contents($file, json_encode([...$sidecar, 'pinned' => true, 'source' => 'request']));
         $service = $this->service();
 
-        $this->runToTheEnd($service, $service->startWeb('shop'));
+        $this->runToTheEnd($service, $service->startScheduled('shop', false));
 
         $entry = $this->catalog()->backups('shop')[0];
         self::assertSame($left, $entry->name->base());
         self::assertFalse($entry->sidecar?->pinned);
-        self::assertSame('manual', $entry->sidecar->source);
+        self::assertSame('schedule', $entry->sidecar->source);
     }
 
     // ------------------------------------------------------------------------------------------------- giving up

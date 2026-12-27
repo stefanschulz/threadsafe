@@ -61,7 +61,7 @@ threadsafe backup shop             # one backup now
 threadsafe verify shop --identity-file=key.txt
 ```
 
-In the web interface the form *New remote profile* takes the string. An existing profile gets a new pairing with `threadsafe profile edit shop --pairing-file=FILE`. A profile with an agent is scheduled, kept and restored like any other ([SCHEDULE.md](SCHEDULE.md), [RESTORE.md](RESTORE.md)): the central side starts the backup on the site step by step, brings the parts over with resume (checked by SHA-256) and tries again after a failure that may pass. The site keeps the newest archives (`keepOnHost`) and removes one only after it was fetched.
+In the web interface the form *New remote profile* takes the string. An existing profile gets a new pairing with `threadsafe profile edit shop --pairing-file=FILE`. A profile with an agent is scheduled, kept and restored like any other ([SCHEDULE.md](SCHEDULE.md), [RESTORE.md](RESTORE.md)): the central side starts the backup on the site step by step, brings the parts over with resume (checked by SHA-256) and tries again after a failure that may pass. The site keeps the newest archives (`keepOnHost`) and removes one only after it was fetched. A **scheduled** backup fetches a backup that an earlier transfer left on the site, if it is less than a day old, instead of making another one. A backup that you start yourself (the button, `threadsafe backup`) or that a program requests through the [API](API.md) is always made new; if one is already being made on the site, it is finished first and a new one follows.
 
 ## 5. Security in short
 

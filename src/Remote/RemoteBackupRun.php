@@ -39,7 +39,10 @@ final class RemoteBackupRun
     /** Tries in a row that fail in a way that may pass before the run gives up. */
     public const int MAX_RETRIES = 6;
 
-    /** A backup that an earlier transfer left on the site is taken up (instead of making a new one) if it is not older than this many seconds. */
+    /**
+     * A scheduled run takes up a backup that an earlier transfer left on the site (instead of making a new one) if it is not older than this many
+     * seconds. A backup that a person or a program asks for is always made new.
+     */
     public const int CATCH_UP_SECONDS = 86400;
 
     /** The largest sidecar file that is fetched (one of an encrypted backup has 3 KB; it is kept in memory whenever the catalog lists the backup). */
@@ -77,7 +80,7 @@ final class RemoteBackupRun
      */
     public static function initial(): array
     {
-        return ['step' => 'start', 'token' => bin2hex(random_bytes(16)), 'run' => '', 'backup' => '', 'parts' => [], 'sidecar' => null, 'percent' => 0, 'retries' => 0, 'doneTries' => 0, 'waitUntil' => 0, 'lastError' => '', 'caughtUp' => false];
+        return ['step' => 'start', 'token' => bin2hex(random_bytes(16)), 'run' => '', 'backup' => '', 'parts' => [], 'sidecar' => null, 'percent' => 0, 'retries' => 0, 'doneTries' => 0, 'waitUntil' => 0, 'lastError' => '', 'caughtUp' => false, 'earlierRun' => false];
     }
 
     public function tick(BackupState $s, Budget $budget): TickOutcome
@@ -161,7 +164,7 @@ final class RemoteBackupRun
     {
         return match ($r['step']) {
             'start' => $this->start($s, $profile, $client, $r),
-            'run' => $this->run($client, $r),
+            'run' => $this->run($s, $client, $r),
             'list' => $this->list($s, $profile, $client, $r),
             'pull' => $this->pull($profile, $client, $r, $budget),
             'store' => $this->store($s, $profile, $r),
@@ -187,13 +190,14 @@ final class RemoteBackupRun
             throw new GuardFailed('The agent on the site has no backup profile ready: finish the setup on the site (the page "The agent" of the tool, or the plugin).');
         }
 
-        // a backup that an earlier transfer left on the site (the site keeps its newest for that) is taken up instead of making another one
+        // a backup that an earlier transfer left on the site (the site keeps its newest for that) is taken up instead of making another one, but
+        // only by the schedule: who asks for a backup wants the site as it is now
         $storage = new LocalStorage($profile->storage);
         $have = [];
         foreach ($storage->names($profile->id) as $name) {
             $have[$name->base()] = true;
         }
-        foreach ($client->backups() as $entry) {
+        foreach ($s->source === 'schedule' ? $client->backups() : [] as $entry) {
             $name = BackupName::parse($entry['backup']);
             if ($entry['complete'] && $name !== null && $name->profile === $profile->id && !isset($have[$entry['backup']])
                 && (!$storage->holds($name) || $this->owns($storage, $name, $r))
@@ -210,6 +214,8 @@ final class RemoteBackupRun
 
         $started = $client->start();
         $r['run'] = $started['run'];
+        // a run that was going on may have read the files before this backup was asked for
+        $r['earlierRun'] = $started['resumed'] && $s->source !== 'schedule';
         $r['step'] = 'run';
         $r['percent'] = 2;
 
@@ -219,13 +225,18 @@ final class RemoteBackupRun
     /**
      * @param array<string, mixed> $r
      */
-    private function run(AgentClient $client, array &$r): string
+    private function run(BackupState $s, AgentClient $client, array &$r): string
     {
         $answer = $client->tick((string) $r['run']);
         if ($answer['status'] === 'failed') {
             throw new StepFailed('The backup on the site failed: ' . ($answer['error'] !== '' ? $answer['error'] : 'the agent gives no reason') . ' (the log of the site may say more).');
         }
         $r['percent'] = 2 + (int) round(max(0, min(100, $answer['percent'])) * 0.5);   // the first half of the bar is the work on the site
+        if ($answer['status'] === 'finished' && $r['earlierRun'] === true) {
+            $r['step'] = 'start';
+
+            return 'the backup that was already going on is made; now a new one';
+        }
         if ($answer['status'] === 'finished') {
             if (BackupName::parse($answer['backup']) === null) {
                 throw new StepFailed('The agent says the backup is finished but names no backup.');

@@ -47,7 +47,7 @@ Bodies and answers are JSON; every answer has `"api": 1`.
 
 - `requestId` is chosen by the client: 1 to 64 of `A-Z a-z 0-9 _ . -`. Sending the same one again answers with the same job, so a call that got no answer can simply be repeated.
 - `reason` is one line of up to 200 characters. It is written to the audit log and shown in the list of backups, for example `before update: akismet 5.3 to 5.4`.
-- `maxAge` is a number of seconds: a usable backup that began no longer ago than that answers as `done` at once, and nothing is made.
+- `maxAge` is a number of seconds: a usable backup that began no longer ago than that answers as `done` at once, and nothing is made. Without it, or if there is none that young here, a new backup is made, also of a site with an agent: what an earlier transfer left on the site is not taken for it, and a backup that was already being made there is finished and followed by a new one.
 - `done` means *written and complete*, not *proven restorable*: the web interface holds no secret key, so an encrypted backup is checked quickly only. Say it that way to people.
 - A restore goes into an empty directory and an empty database ([RESTORE.md](RESTORE.md)), also after a failed update.
 
