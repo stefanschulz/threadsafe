@@ -69,6 +69,13 @@ final class CrossServerRestoreTest extends IntegrationTestCase
             'id' => 'shop', 'type' => 'prestashop9', 'path' => '/shops/source', 'storage' => $base . '/storage',
         ]));
         putenv('THREADSAFE_DATA=' . $data);
+        // a trigger carries the sql_mode of its maker, which the other kind of server may not know in full (NO_AUTO_CREATE_USER)
+        // root: with its binary log on, MySQL lets nobody else make a trigger unless log_bin_trust_function_creators is set
+        $source = new PDO('mysql:host=db;dbname=prestashop;charset=utf8mb4', 'root', $rootPassword, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $source->exec('DROP TABLE IF EXISTS ps_zz_crossing');
+        $source->exec('CREATE TABLE ps_zz_crossing (v varchar(20))');
+        // the definer is the user that restores, so that no privilege beyond TRIGGER is needed
+        $source->exec("CREATE DEFINER = 'target'@'%' TRIGGER ps_zz_crossing_fill BEFORE INSERT ON ps_zz_crossing FOR EACH ROW SET NEW.v = 'fired'");
         try {
             [$code, $stdout, $stderr] = CliProcess::run(['backup', 'shop'], 900);
             self::assertSame(0, $code, $stdout . $stderr);
@@ -83,6 +90,9 @@ final class CrossServerRestoreTest extends IntegrationTestCase
             $admin->exec('DROP DATABASE IF EXISTS prestashop_target');
             $admin->exec('CREATE DATABASE prestashop_target CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci');
 
+            if ($targetKind === 'mysql') {
+                $admin->exec('SET GLOBAL log_bin_trust_function_creators = 1');   // docs/RESTORE.md: what a restore of triggers needs there
+            }
             file_put_contents($base . '/db-password', "target\n");
             [$code, $stdout, $stderr] = CliProcess::run([
                 'restore', $archive, '--root=/shops/target', '--to=' . Stack::TARGET_HOST,
@@ -103,7 +113,12 @@ final class CrossServerRestoreTest extends IntegrationTestCase
             self::assertStringContainsString("The backup was made on $sourceKind", $stdout, 'the preflight tells that the kind of server differs');
         } finally {
             putenv('THREADSAFE_DATA');
+            $source->exec('DROP TABLE IF EXISTS ps_zz_crossing');
         }
+
+        Stack::targetDb()->exec('INSERT INTO ps_zz_crossing VALUES (NULL)');
+        self::assertSame('fired', Stack::targetDb()->query('SELECT v FROM ps_zz_crossing')?->fetchColumn(), 'the trigger works on the other kind of server');
+        Stack::targetDb()->exec('DROP TABLE ps_zz_crossing');
 
         $differences = ShopCompare::differences(
             Stack::sourceDb(),

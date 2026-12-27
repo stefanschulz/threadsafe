@@ -260,6 +260,45 @@ final class ImporterTest extends IntegrationTestCase
         }
     }
 
+    /** A tick may end between `SET sql_mode` and `CREATE TRIGGER`; the next one begins with the settings of the session again. */
+    public function testEveryTriggerKeepsItsSqlModeWhenTheImportRunsInSteps(): void
+    {
+        $this->admin->exec("CREATE DATABASE `{$this->source}` CHARACTER SET utf8mb4");
+        $this->admin->exec("CREATE TABLE `{$this->source}`.t (v varchar(20), w varchar(20)) ENGINE=InnoDB");
+        $source = $this->open($this->source, 'pdo');
+        $source->run("SET sql_mode = 'ANSI_QUOTES,PIPES_AS_CONCAT'");
+        $source->run("CREATE TRIGGER a_concat BEFORE INSERT ON t FOR EACH ROW SET NEW.v = 'x' || 'y'");
+        $source->run("SET sql_mode = 'NO_BACKSLASH_ESCAPES'");
+        $source->run("CREATE TRIGGER b_backslash BEFORE INSERT ON t FOR EACH ROW FOLLOWS a_concat SET NEW.w = '\\n'");
+        $directory = $this->dump($this->source, []);
+        $this->admin->exec("CREATE DATABASE `{$this->copy}` CHARACTER SET utf8mb4");
+
+        $this->import($directory, 'pdo', false, []);
+
+        $modes = 'SELECT GROUP_CONCAT(SQL_MODE ORDER BY TRIGGER_NAME SEPARATOR \' / \') FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ';
+        self::assertSame($this->value("$modes'{$this->source}'"), $this->value("$modes'{$this->copy}'"));
+        $this->admin->exec("INSERT INTO `{$this->copy}`.t VALUES (NULL, NULL)");
+        self::assertSame('xy', $this->value("SELECT v FROM `{$this->copy}`.t"));
+        self::assertSame('\\n', $this->value("SELECT w FROM `{$this->copy}`.t"));
+    }
+
+    /** A backup names the modes of the server it comes from; MySQL 8 does not know every one of MariaDB. */
+    public function testASqlModeThatTheServerDoesNotKnowIsLeftOutOfATrigger(): void
+    {
+        $directory = $this->tempDirectory();
+        file_put_contents($directory . '/0001_t.sql', "DROP TABLE IF EXISTS `t`;\nCREATE TABLE `t` (`v` varchar(20)) ENGINE=InnoDB;\n");
+        file_put_contents($directory . '/_triggers.sql', "SET sql_mode = 'PIPES_AS_CONCAT,NO_AUTO_CREATE_USER,NO_SUCH_MODE';\nDROP TRIGGER IF EXISTS `x`;\nDELIMITER ;;\nCREATE TRIGGER `x` BEFORE INSERT ON `t` FOR EACH ROW SET NEW.v = 'x' || 'y' ;;\nDELIMITER ;\n");
+        $this->admin->exec("CREATE DATABASE `{$this->copy}` CHARACTER SET utf8mb4");
+
+        $state = $this->import($directory, 'pdo', false, []);
+
+        $this->admin->exec("INSERT INTO `{$this->copy}`.t VALUES (NULL)");
+        self::assertSame('xy', $this->value("SELECT v FROM `{$this->copy}`.t"));
+        self::assertCount(1, $state['warnings']);
+        self::assertStringContainsString('NO_SUCH_MODE', $state['warnings'][0]);
+        self::assertStringNotContainsString('NO_AUTO_CREATE_USER', $state['warnings'][0]);
+    }
+
     public function testAnErrorNamesTheFileAndThePositionButNotTheValues(): void
     {
         $directory = $this->tempDirectory();

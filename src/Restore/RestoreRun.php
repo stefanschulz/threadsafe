@@ -301,6 +301,10 @@ final class RestoreRun implements Task
         } catch (ImportException $e) {
             throw new RestoreException($e->getMessage() . ' The database is in a partial state; run the same command again to continue.', ExitCode::StepFailed, $e);
         }
+        // what the import had to leave out goes into the report of the restore, once
+        foreach (array_slice((array) ($outcome->state['warnings'] ?? []), count((array) (((array) $state['import'])['warnings'] ?? []))) as $warning) {
+            $state['warnings'][] = $warning;
+        }
         $state['import'] = $outcome->state;
         if (!$outcome->finished) {
             return new TickOutcome($state, false, $this->progress('import', (string) $outcome->progress));

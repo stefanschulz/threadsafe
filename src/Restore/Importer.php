@@ -46,6 +46,9 @@ final class Importer
     {
     }
 
+    /** @var array<string, bool> sql_mode value => whether this server takes it */
+    private array $knownModes = [];
+
     /**
      * @param array<string, mixed> $parameters `directory` with the SQL files; `prefixFrom` and `prefixTo` (both or none) to
      *                                         change the table prefix
@@ -83,6 +86,8 @@ final class Importer
             'delimiter' => ';',
             'statements' => 0,
             'restarts' => 0,
+            'sqlMode' => null,
+            'warnings' => [],
             'emptied' => 0,
             'furthest' => 0,
             'firstTable' => null,
@@ -169,6 +174,9 @@ final class Importer
         $statements = (int) $state['statements'];
         $statementsAtStart = $statements;
         $restarts = (int) $state['restarts'];
+        $sqlMode = $state['sqlMode'] ?? null;
+        /** @var list<string> $warnings */
+        $warnings = $state['warnings'] ?? [];
         $done = array_sum(array_slice($sizes, 0, $file));
         $rewriter = $state['prefixFrom'] === null ? null : new PrefixRewriter((string) $state['prefixFrom'], (string) $state['prefixTo']);
 
@@ -208,12 +216,31 @@ final class Importer
                 throw new ImportException("Cannot write \"$marker\".");
             }
             $this->runSession();
+            // the file sets its own sql_mode for its triggers, and may go on from the middle
+            if ($offset === 0) {
+                $sqlMode = null;
+            } elseif (is_string($sqlMode)) {
+                $this->setSqlMode($sqlMode);
+            }
             // a tick runs at least one statement: the budget only counts once it has done something
             while ($file < count($files) && !($statements > $statementsAtStart && $budget->exhausted())) {
                 $splitter = new SqlSplitter($directory . '/' . $files[$file], $offset, $delimiter);
                 try {
                     while (($statement = $splitter->next()) !== null) {
-                        $created = $this->execute($statement, $rewriter, $files[$file], $offset);
+                        $mode = self::sqlModeOf($statement->text);
+                        if ($mode !== null) {
+                            [$sqlMode, $unknown] = $this->knownSqlMode($mode);
+                            $this->setSqlMode($sqlMode);
+                            $created = null;
+                            foreach ($unknown as $value) {
+                                $warning = 'This database server does not know the sql_mode "' . $value . '" of the backup; it was left out' . (str_ends_with($files[$file], '_triggers.sql') ? ' (check the triggers that were made with it)' : '') . '.';
+                                if (!in_array($warning, $warnings, true)) {
+                                    $warnings[] = $warning;
+                                }
+                            }
+                        } else {
+                            $created = $this->execute($statement, $rewriter, $files[$file], $offset);
+                        }
                         if ($created !== null) {
                             $firstTable ??= $created;
                             $lastTable = $created;
@@ -243,6 +270,7 @@ final class Importer
                 ++$file;
                 $offset = 0;
                 $delimiter = ';';
+                $sqlMode = null;
             }
             // stays, also after the last file: only the caller knows whether the state returned here gets saved. A write that
             // fails leaves something that matches no state, which starts the file over.
@@ -255,6 +283,8 @@ final class Importer
         $state['delimiter'] = $delimiter;
         $state['statements'] = $statements;
         $state['restarts'] = $restarts;
+        $state['sqlMode'] = $sqlMode;
+        $state['warnings'] = $warnings;
         // only getting further than ever before clears the count of the times the tables were gone
         $state['emptied'] = $file > $furthest ? 0 : $emptied;
         $state['furthest'] = max($file, $furthest);
@@ -292,9 +322,45 @@ final class Importer
         }
     }
 
+    /** The value of a statement `SET sql_mode = '...'` as the dumper writes it, null for every other statement. */
+    private static function sqlModeOf(string $statement): ?string
+    {
+        return preg_match("~\\A(?:\\s|--[^\\n]*\\n)*SET sql_mode = '([A-Za-z0-9_,]*)'\\s*\\z~", $statement, $m) === 1 ? $m[1] : null;
+    }
+
     /**
-     * @throws ImportException
+     * The values of a sql_mode that this server takes, and those it does not: the server of the backup may know more (MariaDB has
+     * NO_AUTO_CREATE_USER in its default, which MySQL 8 dropped and which means nothing to a trigger, so it goes without a word).
+     *
+     * @return array{string, list<string>}
      */
+    private function knownSqlMode(string $mode): array
+    {
+        $known = $unknown = [];
+        foreach (array_filter(explode(',', $mode)) as $value) {
+            if (!isset($this->knownModes[$value])) {
+                try {
+                    $this->db->run('SET sql_mode = ' . $this->db->quotedString($value));
+                    $this->knownModes[$value] = true;
+                } catch (DatabaseError) {
+                    $this->knownModes[$value] = false;
+                }
+            }
+            if ($this->knownModes[$value]) {
+                $known[] = $value;
+            } elseif (strtoupper($value) !== 'NO_AUTO_CREATE_USER') {
+                $unknown[] = $value;
+            }
+        }
+
+        return [implode(',', $known), $unknown];
+    }
+
+    private function setSqlMode(string $mode): void
+    {
+        $this->db->run('SET sql_mode = ' . $this->db->quotedString($mode));
+    }
+
     /**
      * Runs one statement.
      *
