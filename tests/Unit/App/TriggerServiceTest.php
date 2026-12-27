@@ -306,6 +306,43 @@ final class TriggerServiceTest extends TestCase
         self::assertSame(1, $this->backupCount(), 'and the scheduled time is not run a second time');
     }
 
+    public function testAnInterruptedRunWaitsWhileAnotherBackupIsRunning(): void
+    {
+        $service = new BackupService($this->fixture->profiles, PluginRegistry::load(), $this->fixture->runs, $this->fixture->data, self::tiny(), fn (): int => $this->now, 60);
+        $run = $service->startScheduled('blog', snapshot: true);
+        $this->scheduler()->started('blog', new DateTimeImmutable('2026-10-22 03:00:00', new DateTimeZone('UTC')), new DateTimeImmutable('@' . $this->now), $run->id);
+        (new Executor($this->fixture->runs, $service->task(), self::tiny()))->execute($run->id, 1);   // the process "died" here
+        $before = $service->find($run->id)->state;
+        $lock = Lock::tryAcquire($this->fixture->data . '/locks/backup.lock', 'backup of something');
+
+        [$code, , $problems] = $this->work();
+
+        self::assertSame(2, $code);
+        self::assertStringContainsString('waits', implode("\n", $problems));
+        self::assertSame($before, $service->find($run->id)->state, 'the run is left as it was');
+        self::assertSame(0, $this->backupCount());
+
+        $lock?->release();
+        [$code] = $this->work();
+
+        self::assertSame(0, $code);
+        self::assertSame(1, $this->backupCount());
+    }
+
+    public function testTheAddressDoesNotContinueARunWhileAnotherBackupIsActive(): void
+    {
+        $service = new BackupService($this->fixture->profiles, PluginRegistry::load(), $this->fixture->runs, $this->fixture->data, self::tiny(), fn (): int => $this->now, 60);
+        $interrupted = $service->startScheduled('blog', snapshot: true);
+        (new Executor($this->fixture->runs, $service->task(), self::tiny()))->execute($interrupted->id, 1);
+        $before = $service->find($interrupted->id)->state;
+        $service->startWeb('blog');   // somebody in the browser: active while its last step is recent
+
+        $answer = $this->trigger('ticks', null, self::tiny())->call();
+
+        self::assertSame('working', $answer['status']);
+        self::assertSame($before, $service->find($interrupted->id)->state);
+    }
+
     public function testAProfileWithoutAScheduleIsNeverStarted(): void
     {
         $this->fixture->profiles->save($this->fixture->profiles->load('blog')->with(['schedule' => null]));

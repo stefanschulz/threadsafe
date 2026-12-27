@@ -49,7 +49,7 @@ The scheduler looks only at the moment of a call of the trigger. It takes the **
 - **A cron job that runs once a day is enough** for a daily schedule, if its time lies shortly after the scheduled time (and the grace is not shorter than the gap).
 - **A run that fails** is tried again 15 minutes later, **twice at most**, as long as the grace holds, and then given up (audit entry, warning on the dashboard). A retry happens only if a later call comes in time; on a trigger that comes once a day there is none.
 - **A run that is interrupted** (the host killed the trigger, the machine stopped) is not a failure: the next call **continues it** into the same backup, from its saved state. The manifest then says `"consistency": "table"` (see below).
-- **One backup at a time** in the whole installation. Profiles that are due wait in the order of their scheduled times; a manual backup that is going makes them wait for it. A scheduled backup and a manual `backup` never overlap.
+- **One backup at a time** in the whole installation. Profiles that are due wait in the order of their scheduled times; a manual backup that is going makes them wait for it. A scheduled backup and a manual `backup` never overlap, and an interrupted one is continued only when no other is going.
 - A backup made by the schedule is marked `schedule` in its sidecar file, one that a program asked for through the [API](API.md) `request`, any other `manual`; the details page says "Asked for by the schedule".
 
 ## 4. The trigger

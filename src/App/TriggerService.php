@@ -142,7 +142,13 @@ final class TriggerService
         $exit = 0;
         try {
             foreach ($this->interrupted() as $run) {
-                $exit = max($exit, $this->continueRun($run, $say, $done));
+                $code = $this->continueRun($run, $say, $done);
+                if ($code === self::STOP) {
+                    $exit = max($exit, 2);   // a backup is running elsewhere: this run, and all that is due, waits
+
+                    break;
+                }
+                $exit = max($exit, $code);
             }
             $plan = $this->scheduler->plan($this->profiles->all(), $this->now());
             $this->acknowledgeSkipped($plan, $say);
@@ -316,6 +322,11 @@ final class TriggerService
             $instant = $this->scheduler->instantOfRun($profileId, $run->id);
 
             try {
+                $this->backups->assertNoActiveRun($run->id);
+            } catch (GuardFailed $e) {
+                return ['status' => self::WORKING, 'lines' => [...$lines, $e->getMessage()]];
+            }
+            try {
                 $after = $this->backups->tick($run->id);
             } catch (EngineException $e) {
                 if ($e->isBusy()) {
@@ -362,9 +373,26 @@ final class TriggerService
     private function continueRun(Run $run, Closure $say, array &$done): int
     {
         $profileId = is_string($run->state['profileId'] ?? null) ? $run->state['profileId'] : '';
-        $say('Continuing the interrupted backup of "' . $profileId . '" (run ' . $run->id . ') ...', false);
+        $lock = Lock::tryAcquire($this->data . '/locks/backup.lock', 'trigger, continued backup of ' . $profileId);
+        if ($lock === null) {
+            $say('Another backup is running (' . (Lock::holder($this->data . '/locks/backup.lock') ?? 'holder unknown') . '); the interrupted backup of "' . $profileId . '" waits for the next call.', true);
 
-        return $this->complete($run->id, $profileId, $this->scheduler->instantOfRun($profileId, $run->id), $say, $done);
+            return self::STOP;
+        }
+        try {
+            try {
+                $this->backups->assertNoActiveRun($run->id);
+            } catch (GuardFailed $e) {
+                $say('The interrupted backup of "' . $profileId . '" waits: ' . $e->getMessage(), true);
+
+                return self::STOP;
+            }
+            $say('Continuing the interrupted backup of "' . $profileId . '" (run ' . $run->id . ') ...', false);
+
+            return $this->complete($run->id, $profileId, $this->scheduler->instantOfRun($profileId, $run->id), $say, $done);
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
