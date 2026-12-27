@@ -15,7 +15,6 @@ use ThreadSafe\Update\HttpHealthCheck;
 use ThreadSafe\Web\Request;
 use ThreadSafe\Web\Response;
 use ThreadSafe\Web\StateDirectory;
-use ThreadSafe\Web\Throttle;
 
 /**
  * The web interface as a function from a request to a response (docs/PHASE4.md 3): decides whether the interface exists at all,
@@ -69,7 +68,7 @@ final class Kernel
 
         if (str_starts_with($route, '/cron/')) {
             // the address of the trigger exists whether or not the interface is switched on, and only while it has a secret
-            $answer = $this->trigger($services, $request, $method, substr($route, strlen('/cron/')));
+            $answer = $this->trigger($services, $method, substr($route, strlen('/cron/')));
             if ($answer !== null) {
                 return $answer;
             }
@@ -129,31 +128,22 @@ final class Kernel
     }
 
     /**
-     * `GET /cron/<secret>` (docs/PHASE5.md 3.3): the trigger. A wrong secret gets the same answer as any address that does not exist and
-     * is slowed down like a wrong password; nothing is revealed about whether there is a secret at all.
+     * `GET /cron/<secret>` (docs/PHASE5.md 3.3): the trigger. A wrong secret gets the same answer as any address that does not exist;
+     * nothing is revealed about whether there is a secret at all. Nothing waits here: the secret has 256 random bits, so guessing needs no
+     * brake, and a brake that counts every caller would let a stranger keep the cron job out.
      *
      * @return Response|null null: there is no secret, so there is no such address and the request is handled like any other
      */
-    private function trigger(Services $services, Request $request, string $method, string $candidate): ?Response
+    private function trigger(Services $services, string $method, string $candidate): ?Response
     {
         $secret = new CronSecret($services->data . '/cron-secret');
         if (!$secret->exists()) {
             return null;
         }
-        if ($method !== 'GET') {
+        if ($method !== 'GET' || !$secret->matches($candidate)) {
             return $this->notFound();
         }
         StateDirectory::prepare($this->data);
-        $throttle = new Throttle($services->throttleDirectory() . '/cron.json', null, $services->clock);
-        if ($throttle->begin() > 0) {
-            return $this->notFound();
-        }
-        if (!$secret->matches($candidate)) {
-            $throttle->failed($request->remoteAddress, 'wrong trigger secret');
-
-            return $this->notFound();
-        }
-        $throttle->reset();
 
         $answer = TriggerService::create($this->data, $this->clock, $this->budgets)->call();
 

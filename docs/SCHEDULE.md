@@ -90,7 +90,7 @@ What a call does depends on `cron.mode` (`auto`, `worker`, `ticks`; System page 
 
 The worker is started with a clean environment, no standard input and its output in `data/cron-worker.log` (it stays empty when all is well); never a second one within 30 seconds, and the worker itself takes the lock, so two never work.
 
-**The secret in the address** ends up in the access log of the web server and in the history of whoever types it. It gives the right to **start backups and nothing else**. Wrong secrets get the same plain "not found" as any unknown address and are slowed down like wrong passwords; `admin cron-secret` makes a new one and the old one stops working at once. The secret is not a setting but a file of its own (`data/cron-secret`, mode 0600), because the settings are shown on the System page.
+**The secret in the address** ends up in the access log of the web server and in the history of whoever types it. It gives the right to **start backups and nothing else**. Wrong secrets get the same plain "not found" as any unknown address; nothing waits, so that a stranger who keeps asking cannot keep your cron job out (the secret is 256 random bits and cannot be guessed); `admin cron-secret` makes a new one and the old one stops working at once. The secret is not a setting but a file of its own (`data/cron-secret`, mode 0600), because the settings are shown on the System page.
 
 ### 4.3 The heartbeat and the warnings
 

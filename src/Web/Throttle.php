@@ -17,7 +17,7 @@ use Closure;
  * check and the note were two steps, docs/PHASE12.md section 8). A right key or password then calls {@see reset()}; a wrong one needs nothing more
  * than {@see failed()}, which only writes the log.
  *
- * Used by the key file of the single-file tools ({@see AccessKey}) and by the login, the second factor, the setup and the trigger address of the web interface.
+ * Used by the key file of the single-file tools ({@see AccessKey}) and by the login, the second factor and the setup of the web interface.
  */
 final class Throttle
 {

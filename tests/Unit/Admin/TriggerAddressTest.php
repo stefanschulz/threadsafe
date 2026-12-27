@@ -75,7 +75,7 @@ final class TriggerAddressTest extends TestCase
         self::assertSame(404, $this->browser->get('/login')->status);
     }
 
-    public function testAWrongSecretIsAPlainNotFoundAndIsSlowedDown(): void
+    public function testAWrongSecretIsAPlainNotFoundAndNeverHoldsTheRightOneBack(): void
     {
         $secret = $this->secret();
         $notFound = $this->browser->get('/nothing-here');
@@ -87,9 +87,23 @@ final class TriggerAddressTest extends TestCase
         }
         self::assertFileDoesNotExist($this->fixture->data . '/heartbeat.json');
 
-        self::assertSame(404, $this->browser->get('/cron/' . $secret)->status, 'after three failures even the right secret waits');
-        $this->browser->now += 10;
-        self::assertSame(200, $this->browser->get('/cron/' . $secret)->status);
+        self::assertSame(200, $this->browser->get('/cron/' . $secret)->status, 'the right secret does not wait');
+    }
+
+    /** A stranger who asks every ten seconds for six hours does not keep a cron job, every five minutes, from being answered. */
+    public function testAFloodOfWrongSecretsDoesNotStopTheCronJob(): void
+    {
+        $secret = $this->secret();
+        $answered = 0;
+        for ($second = 0; $second < 6 * 3600; $second += 10) {
+            self::assertSame(404, $this->browser->get('/cron/x')->status);
+            if ($second % 300 === 0) {
+                $answered += $this->browser->get('/cron/' . $secret)->status === 200 ? 1 : 0;
+            }
+            $this->browser->now += 10;
+        }
+
+        self::assertSame(72, $answered);
     }
 
     public function testOnlyGetIsAnswered(): void
