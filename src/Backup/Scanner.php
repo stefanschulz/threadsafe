@@ -84,13 +84,7 @@ final class Scanner
                 continue;
             }
 
-            $next = null;
-            foreach ($names as $name) {
-                if ($after === null || strcmp($name, $after) > 0) {
-                    $next = $name;
-                    break;
-                }
-            }
+            $next = $names[$after === null ? 0 : self::firstAfter($names, $after)] ?? null;
             if ($next === null) {
                 array_pop($frames);
                 continue;
@@ -171,6 +165,28 @@ final class Scanner
         sort($names, SORT_STRING);
 
         return $names;
+    }
+
+    /**
+     * The position of the first name that sorts after `$after` (which need not be there any more): the names are sorted, so it is found by
+     * halving. A directory can hold tens of thousands of files.
+     *
+     * @param list<string> $names
+     */
+    private static function firstAfter(array $names, string $after): int
+    {
+        $low = 0;
+        $high = count($names);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if (strcmp($names[$middle], $after) > 0) {
+                $high = $middle;
+            } else {
+                $low = $middle + 1;
+            }
+        }
+
+        return $low;
     }
 
     private function absolute(string $relative): string

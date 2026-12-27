@@ -242,6 +242,36 @@ final class ScannerTest extends TestCase
         self::assertTrue($rest->done);
     }
 
+    /** A directory with tens of thousands of files (a cache, a folder of images) must not make each entry search the whole listing. */
+    public function testADirectoryWithVeryManyFilesIsScannedInLinearTimeAndInByteOrder(): void
+    {
+        $root = $this->site();
+        $names = [];
+        for ($i = 0; $i < 40000; ++$i) {
+            $names[] = "f$i";
+        }
+        array_push($names, '10', '9', 'A', 'a', 'é', 'z');
+        foreach ($names as $name) {
+            touch("$root/$name");
+        }
+        sort($names, SORT_STRING);
+
+        $scanner = new Scanner($root, new Filters());
+        $state = $scanner->start();
+        $seen = [];
+        $started = microtime(true);
+        do {
+            $batch = $scanner->next($state, Budget::unlimited(), 500);
+            array_push($seen, ...self::paths($batch->items));
+            $state = $batch->state;
+        } while (!$batch->done);
+        $seconds = microtime(true) - $started;
+
+        self::assertSame($names, $seen);
+        // about half a second when each entry is found by halving; half a minute when the listing is searched from the start
+        self::assertLessThan(10.0, $seconds);
+    }
+
     public function testBudgetStopsTheBatchButEveryCallMakesProgress(): void
     {
         $root = $this->site();
