@@ -15,6 +15,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 - A restore with another table prefix into the database of the live site rewrote the old domain in the live site's tables too. The adaptation now rewrites only the tables that the restore imported; `migrate` rewrites only the tables of the site's prefix and reports other tables that mention the old domain.
 - A backup of a site with tens of thousands of files in one directory spent minutes listing them.
 - A request of the API stayed "running" for good when the process that started its backup was ended at the wrong moment.
+- A worker started by a question of the API could be taken for a call of cron, so the System page showed a crontab that was not there.
 - The trigger could continue an interrupted backup while another backup was running. It now waits for the next call.
 - On MySQL, `JSON` columns kept the old domain after a restore or a migration, without a word in the report.
 - The adaptation of a restore or migration failed on a table with a generated text column that held the old domain.

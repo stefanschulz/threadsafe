@@ -15,6 +15,7 @@ use ThreadSafe\Api\ApiJobStore;
 use ThreadSafe\Api\ApiQueue;
 use ThreadSafe\App\BackupService;
 use ThreadSafe\App\TriggerService;
+use ThreadSafe\App\WorkerLauncher;
 use ThreadSafe\Engine\Budget;
 use ThreadSafe\Plugin\PluginRegistry;
 use ThreadSafe\Profile\SiteProfile;
@@ -333,6 +334,55 @@ final class ApiRequestTest extends TestCase
         (new ApiJobStore($this->fixture->data . '/api-jobs.json'))->change(static function (array &$jobs) use ($id, $now): void {
             $jobs[$id] = $jobs[$id]->with(['state' => ApiJob::RUNNING, 'started' => $now]);
         });
+    }
+
+    /** A worker that the API starts is told so: it must not look like something that calls the trigger. */
+    public function testAWorkerStartedByAQuestionIsMarkedAsRequestedEvenForADueSchedule(): void
+    {
+        $commands = [];
+        $trigger = $this->workerTrigger($commands);
+        $this->fixture->profiles->save(SiteProfile::fromArray(['id' => 'blog', 'type' => 'generic', 'path' => $this->fixture->site,
+            'storage' => $this->fixture->storageDirectory, 'schedule' => ['every' => 'day', 'at' => gmdate('H:i', $this->now + 120)]]));
+        $trigger()->drive(); // the schedule is seen before it is due
+        $this->now += 300;
+
+        $trigger()->drive();
+
+        self::assertCount(1, $commands);
+        self::assertStringContainsString(WorkerLauncher::REQUESTED . '=1', $commands[0]);
+    }
+
+    public function testAWorkerStartedByTheAddressIsNotMarkedAsRequestedEvenWithAWaitingRequest(): void
+    {
+        $commands = [];
+        $trigger = $this->workerTrigger($commands);
+        $this->ask();
+        $this->now += 31; // a worker may be started again
+
+        $trigger()->call();
+
+        self::assertCount(1, $commands);
+        self::assertStringNotContainsString(WorkerLauncher::REQUESTED, $commands[0]);
+    }
+
+    /**
+     * @param list<string> $commands
+     *
+     * @return \Closure(): TriggerService
+     */
+    private function workerTrigger(array &$commands): \Closure
+    {
+        Config::defaults()->with('schedule.timezone', 'UTC')->save($this->fixture->data . '/config.json');
+
+        return function () use (&$commands): TriggerService {
+            $clock = fn (): int => $this->now;
+
+            return TriggerService::create($this->fixture->data, $clock, null, new WorkerLauncher($this->fixture->data, '/usr/bin/php8.4', static function (string $command) use (&$commands): bool {
+                $commands[] = $command;
+
+                return true;
+            }, $clock));
+        };
     }
 
     public function testARequestThatNobodyAsksAboutIsDropped(): void

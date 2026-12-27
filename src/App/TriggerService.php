@@ -246,11 +246,11 @@ final class TriggerService
         $this->acknowledgeSkipped($plan, $say);
         $interrupted = $this->interrupted();
         $linked = $this->linkedRuns();
-        $requested = $this->requests?->nextQueued() !== null;
+        $queued = $this->requests?->nextQueued() !== null;
 
         $worker = $this->mode === 'worker' || ($this->mode === 'auto' && $this->launcher !== null);
         if ($worker && $this->launcher !== null) {
-            if ($interrupted === [] && $plan->due === [] && !$requested) {
+            if ($interrupted === [] && $plan->due === [] && !$queued) {
                 return ['status' => self::IDLE, 'lines' => $lines];
             }
             $why = $this->launcher->start($requested);
@@ -272,7 +272,7 @@ final class TriggerService
             return ['status' => self::IDLE, 'lines' => [...$lines, 'no worker can be started on this host']];
         }
 
-        if ($interrupted === [] && $linked === [] && $plan->due === [] && !$requested && $this->requests?->runningRun() === null) {
+        if ($interrupted === [] && $linked === [] && $plan->due === [] && !$queued && $this->requests?->runningRun() === null) {
             return ['status' => self::IDLE, 'lines' => $lines];
         }
 
