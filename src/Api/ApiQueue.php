@@ -30,6 +30,9 @@ final class ApiQueue
     /** A job that nobody asked about, or that did not start, within this is dropped. */
     public const int DROP_AFTER = 86400;
 
+    /** How long a job may be "running" without a run before it is taken to have been left behind. */
+    private const int START_GRACE = 300;
+
     /** The statuses that end a job as done (decision 9). */
     public const array USABLE = ['ok', 'ok-with-warnings', 'unverified'];
 
@@ -271,6 +274,10 @@ final class ApiQueue
             if (!$job->isOpen()) {
                 continue;
             }
+            if ($job->state === ApiJob::RUNNING && $job->run === '' && $now - $job->started > self::START_GRACE) {
+                $this->recover($job);
+                continue;
+            }
             $run = null;
             if ($job->run !== '') {
                 try {
@@ -300,6 +307,30 @@ final class ApiQueue
                 $jobs = array_filter($jobs, static fn (ApiJob $job): bool => $job->isOpen() || $now - max($job->seen, $job->created) <= self::KEEP);
             });
         }
+    }
+
+    /**
+     * A job that is "running" without a run: the process that took it was ended before it noted the run. What it did is looked up: a run
+     * that was made (noted now), a backup that such a run already made (the job is done), or nothing (the job is queued again).
+     */
+    private function recover(ApiJob $job): void
+    {
+        foreach ($this->backups->runs() as $run) {
+            if (($run->state['source'] ?? null) === 'request' && ($run->state['profileId'] ?? null) === $job->profile
+                && $run->created >= $job->started - 1 && !$this->owns($run->id)) {
+                $this->update($job->id, ['run' => $run->id]);
+
+                return;
+            }
+        }
+        foreach ($this->entries($job->profile) as $entry) {
+            if ($entry->condition === BackupEntry::COMPLETE && $entry->sidecar?->source === 'request' && $entry->name->time->getTimestamp() >= $job->started - 1) {
+                $this->finish($job, self::facts($entry));
+
+                return;
+            }
+        }
+        $this->update($job->id, ['state' => ApiJob::QUEUED, 'started' => 0]);
     }
 
     private function drop(ApiJob $job, ?Run $run, string $error, string $message): void

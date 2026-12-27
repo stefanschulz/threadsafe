@@ -13,8 +13,10 @@ use ThreadSafe\Api\ApiEndpoint;
 use ThreadSafe\Api\ApiJob;
 use ThreadSafe\Api\ApiJobStore;
 use ThreadSafe\Api\ApiQueue;
+use ThreadSafe\App\BackupService;
 use ThreadSafe\App\TriggerService;
 use ThreadSafe\Engine\Budget;
+use ThreadSafe\Plugin\PluginRegistry;
 use ThreadSafe\Profile\SiteProfile;
 use ThreadSafe\Tests\Support\BackupFixture;
 use ThreadSafe\Tests\Support\TempDirectory;
@@ -270,6 +272,67 @@ final class ApiRequestTest extends TestCase
             [$status, $answer] = $this->call('/api/request', $body);
             self::assertSame([400, 'bad-request'], [$status, $answer['error']]);
         }
+    }
+
+    /** A process that was killed between taking a job and noting its run leaves the job "running" with no run. */
+    public function testAJobThatWasTakenButNeverStartedIsQueuedAgain(): void
+    {
+        $queued = $this->ask();
+        $this->takeWithoutNotingTheRun($queued['job']);
+
+        $this->now += 60;
+        [, $young] = $this->call('/api/status?job=' . $queued['job']);
+        self::assertSame('running', $young['state'], 'it may still be starting');
+
+        $this->now += 300;
+        [, $again] = $this->call('/api/status?job=' . $queued['job']);
+        $done = $this->follow($again);
+
+        self::assertSame('done', $done['state'], (string) json_encode($done));
+        self::assertCount(1, glob($this->fixture->storageDirectory . '/*.zip') ?: []);
+    }
+
+    public function testAJobWhoseRunWasMadeButNotNotedGetsThatRun(): void
+    {
+        $queued = $this->ask();
+        $this->takeWithoutNotingTheRun($queued['job']);
+        $run = $this->backupService()->startRequested('blog', snapshot: false);
+
+        $this->now += 360;
+        [, $answer] = $this->call('/api/status?job=' . $queued['job']);
+        self::assertSame($run->id, (new ApiJobStore($this->fixture->data . '/api-jobs.json'))->all()[$queued['job']]->run);
+        $done = $this->follow($answer);
+
+        self::assertSame('done', $done['state'], (string) json_encode($done));
+        self::assertCount(1, glob($this->fixture->storageDirectory . '/*.zip') ?: []);
+    }
+
+    public function testAJobWhoseRunEndedWithoutBeingNotedGetsItsBackup(): void
+    {
+        $queued = $this->ask();
+        $this->takeWithoutNotingTheRun($queued['job']);
+        $service = $this->backupService();
+        $service->complete($service->startRequested('blog', snapshot: true)->id);   // as the trigger does with an interrupted run
+
+        $this->now += 360;
+        [, $answer] = $this->call('/api/status?job=' . $queued['job']);
+        $done = $this->follow($answer);
+
+        self::assertSame('done', $done['state'], (string) json_encode($done));
+        self::assertCount(1, glob($this->fixture->storageDirectory . '/*.zip') ?: [], 'no second backup');
+    }
+
+    private function backupService(): BackupService
+    {
+        return new BackupService($this->fixture->profiles, PluginRegistry::load(), $this->fixture->runs, $this->fixture->data, static fn (): Budget => Budget::unlimited(), fn (): int => $this->now, 60);
+    }
+
+    private function takeWithoutNotingTheRun(string $id): void
+    {
+        $now = $this->now;
+        (new ApiJobStore($this->fixture->data . '/api-jobs.json'))->change(static function (array &$jobs) use ($id, $now): void {
+            $jobs[$id] = $jobs[$id]->with(['state' => ApiJob::RUNNING, 'started' => $now]);
+        });
     }
 
     public function testARequestThatNobodyAsksAboutIsDropped(): void

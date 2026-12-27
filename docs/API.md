@@ -53,7 +53,7 @@ Bodies and answers are JSON; every answer has `"api": 1`.
 
 ### Waiting
 
-Call `status` until the state is `done` or `failed`, for example every few seconds. **Keep calling:** where the host cannot start a worker, each call does one step of the
+Call `status` until the state is `done` or `failed`, for example every few seconds. A request whose process was ended before it could note its backup is put right by a later call, five minutes on. **Keep calling:** where the host cannot start a worker, each call does one step of the
 backup. A cron job of ThreadSafe is not needed for requested backups. One backup runs at a time; a request waits for another one. A request that has not started after a
 day, or that nobody asked about for a day, is dropped. An ended job is forgotten after 30 days; of the jobs that `maxAge` answered without making a backup, the newest 100 per client and profile are kept.
 
