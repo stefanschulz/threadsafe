@@ -19,14 +19,18 @@ use ThreadSafe\Engine\TickOutcome;
  * The state is the index of the file and the byte offset (and delimiter) after the last statement run. A tick begins with the session
  * settings every dump file starts with, because it may continue in the middle of a file.
  *
- * Crash safety: a statement that ran but whose tick did not save its state would run a second time on resume and fail on a duplicate key.
- * So a tick leaves a marker file while it works and removes it when it ends in order; a marker found at the start of a tick means the
- * previous tick died, and the file in progress starts again from its beginning (it begins with `DROP TABLE IF EXISTS`, so that is safe).
- * Same after an error.
+ * Crash safety: a statement that ran but whose tick did not save its state would run a second time on resume, and in a table without a
+ * key, or with a cell written in pieces, nothing would say so. So a tick writes a marker file: "working" while it works, and at its end
+ * the position it reached. A tick goes on from its state only if the marker holds that very position; anything else (the previous tick
+ * died or failed, or its state was never saved) starts the file of the state again from its beginning (it begins with
+ * `DROP TABLE IF EXISTS`, so that is safe).
  */
 final class Importer
 {
     public const string MARKER = '.import-inflight';
+
+    /** What the marker says while a tick is at work. */
+    private const string WORKING = 'working';
 
     /** Warnings of the server that mean a value was changed or lost: packet overflow, truncation, out of range, incorrect value, too long, NULL for NOT NULL. */
     private const array DATA_LOSS_CODES = [1301, 1265, 1292, 1264, 1366, 1406, 1263];
@@ -63,6 +67,7 @@ final class Importer
                 throw new ImportException('The table prefix cannot be changed: ' . implode('; ', $obstacles) . '.');
             }
         }
+        @unlink($directory . '/' . self::MARKER);   // of an earlier import of these files
         $sizes = array_map(static fn (string $f): int => (int) filesize($directory . '/' . $f), $files);
 
         return [
@@ -82,6 +87,12 @@ final class Importer
             'bytes' => 0,
             'total' => array_sum($sizes),
         ];
+    }
+
+    /** What the marker says after a tick that ended in order: the position a state has to hold to go on from there. */
+    private static function reached(int $file, int $offset, string $delimiter): string
+    {
+        return "$file $offset $delimiter";
     }
 
     /**
@@ -171,9 +182,10 @@ final class Importer
         }
 
         $marker = $directory . '/' . self::MARKER;
-        if (is_file($marker)) {
-            // the previous tick did not end in order: whatever of the current file ran is unknown, so it starts over
-            if ($offset > 0) {
+        if (is_file($marker) && @file_get_contents($marker) !== self::reached($file, $offset, $delimiter)) {
+            // the previous tick did not end in order, or the state it returned was never saved: what of the current file and of
+            // the ones after it ran is unknown, so the current file starts over (each begins with DROP ... IF EXISTS)
+            if ($offset > 0 || $file > 0) {
                 ++$restarts;
             }
             $offset = 0;
@@ -181,7 +193,7 @@ final class Importer
         }
 
         if ($file < count($files)) {
-            if (@file_put_contents($marker, (string) $file) === false) {
+            if (@file_put_contents($marker, self::WORKING) === false) {
                 throw new ImportException("Cannot write \"$marker\".");
             }
             $this->runSession();
@@ -221,7 +233,9 @@ final class Importer
                 $offset = 0;
                 $delimiter = ';';
             }
-            @unlink($marker);
+            // stays, also after the last file: only the caller knows whether the state returned here gets saved. A write that
+            // fails leaves something that matches no state, which starts the file over.
+            @file_put_contents($marker, self::reached($file, $offset, $delimiter));
         }
 
         $finished = $file >= count($files);

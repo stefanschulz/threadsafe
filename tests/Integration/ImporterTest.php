@@ -73,7 +73,7 @@ final class ImporterTest extends IntegrationTestCase
         }
         self::assertSame(0, $state['restarts']);
         self::assertSame($state['total'], $state['bytes']);
-        self::assertFileDoesNotExist($directory . '/' . Importer::MARKER);
+        self::assertStringEqualsFile($directory . '/' . Importer::MARKER, "{$state['file']} 0 ;", 'it holds the position reached, for a tick whose state is lost');
 
         foreach (['binkey', 'blobs', 'docs', 'items', 'nopk', 'types'] as $table) {
             self::assertSame($this->checksum($this->source, $table), $this->checksum($this->copy, $table), "CHECKSUM TABLE $table");
@@ -169,6 +169,45 @@ final class ImporterTest extends IntegrationTestCase
         foreach (['binkey', 'blobs', 'docs', 'items', 'nopk', 'types'] as $table) {
             self::assertSame($this->checksum($this->source, $table), $this->checksum($this->copy, $table), "CHECKSUM TABLE $table");
         }
+    }
+
+    /** The run state was not saved after a tick (a full disk, a process that died): the work is in the database, the state is the old one. */
+    public function testATickWhoseStateIsLostDoesNotRunItsStatementsTwice(): void
+    {
+        $this->admin->exec("CREATE DATABASE `{$this->source}` CHARACTER SET utf8mb4");
+        $this->admin->exec("CREATE TABLE `{$this->source}`.plain (n int NOT NULL, body longtext) ENGINE=InnoDB");
+        // a cell can only be written in pieces where a key finds the row again
+        $this->admin->exec("CREATE TABLE `{$this->source}`.pieces (n int NOT NULL PRIMARY KEY, body longtext) ENGINE=InnoDB");
+        for ($n = 1; $n <= 12; ++$n) {
+            $this->admin->exec("INSERT INTO `{$this->source}`.plain VALUES ($n, REPEAT('x', 200))");
+        }
+        $this->admin->exec("INSERT INTO `{$this->source}`.pieces VALUES (1, REPEAT('y', 3000))");
+        $directory = $this->dump($this->source, ['statementBytes' => 600, 'bigCellBytes' => 1000, 'pieceBytes' => 500, 'maxPacket' => 8000]);
+        self::assertStringContainsString('CONCAT', (string) file_get_contents($directory . '/0001_pieces.sql'), 'the cell is written in pieces');
+
+        $lose = 0;
+        do {
+            ++$lose;
+            $this->admin->exec("DROP DATABASE IF EXISTS `{$this->copy}`");
+            $this->admin->exec("CREATE DATABASE `{$this->copy}` CHARACTER SET utf8mb4");
+            $state = (new Importer($this->open($this->copy, 'pdo')))->initialState(['directory' => $directory]);
+            $ticks = 0;
+            do {
+                $outcome = (new Importer($this->open($this->copy, 'pdo')))->tick($state, new Budget(0.0));
+                // the result of this one tick is never saved
+                if (++$ticks === $lose) {
+                    $outcome = (new Importer($this->open($this->copy, 'pdo')))->tick($state, new Budget(0.0));
+                }
+                $state = $outcome->state;
+                self::assertLessThan(500, $ticks, 'the import ends');
+            } while (!$outcome->finished);
+
+            foreach (['plain', 'pieces'] as $table) {
+                self::assertSame($this->checksum($this->source, $table), $this->checksum($this->copy, $table), "CHECKSUM TABLE $table after losing tick $lose");
+            }
+        } while ($lose < $ticks);
+
+        self::assertGreaterThan(15, $lose, 'a tick per statement');
     }
 
     public function testAnErrorNamesTheFileAndThePositionButNotTheValues(): void
