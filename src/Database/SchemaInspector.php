@@ -32,7 +32,7 @@ final class SchemaInspector
             "SELECT TABLE_NAME AS t, IFNULL(TABLE_ROWS, 0) AS r FROM information_schema.TABLES
              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE IN (" . self::TABLE_TYPES . ") ORDER BY TABLE_NAME",
         ) as $row) {
-            $tables[(string) $row['t']] = ['rows' => (int) $row['r'], 'text' => [], 'pk' => [], 'limits' => []];
+            $tables[(string) $row['t']] = ['rows' => (int) $row['r'], 'text' => [], 'pk' => [], 'limits' => [], 'onUpdate' => []];
         }
 
         $marks = implode(',', array_fill(0, count(self::TEXT_TYPES), '?'));
@@ -52,6 +52,15 @@ final class SchemaInspector
         }
 
         foreach ($this->db->select(
+            "SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND LOWER(EXTRA) LIKE '%on update%' ORDER BY TABLE_NAME, ORDINAL_POSITION",
+        ) as $row) {
+            if (isset($tables[(string) $row['t']])) {
+                $tables[(string) $row['t']]['onUpdate'][] = (string) $row['c'];
+            }
+        }
+
+        foreach ($this->db->select(
             "SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.KEY_COLUMN_USAGE
              WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY TABLE_NAME, ORDINAL_POSITION",
         ) as $row) {
@@ -62,7 +71,7 @@ final class SchemaInspector
 
         $result = [];
         foreach ($tables as $name => $info) {
-            $result[$name] = new TableInfo($name, $info['text'], $info['pk'], $info['rows'], $info['limits']);
+            $result[$name] = new TableInfo($name, $info['text'], $info['pk'], $info['rows'], $info['limits'], $info['onUpdate']);
         }
 
         return $result;

@@ -172,6 +172,17 @@ final class SharedDatabaseRestoreTest extends IntegrationTestCase
         self::assertStringContainsString('wp_meta.doc', $report);
     }
 
+    public function testReplacingTheDomainLeavesTheTimeOfTheRowAsItWas(): void
+    {
+        $site = $this->makeSite('generic', 'wp_');
+        $this->admin->exec('CREATE TABLE wp_times (id INT NOT NULL PRIMARY KEY, url VARCHAR(255) NOT NULL, ts TIMESTAMP NULL ON UPDATE CURRENT_TIMESTAMP, dt DATETIME(3) NULL ON UPDATE CURRENT_TIMESTAMP(3)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        $this->admin->exec("INSERT INTO wp_times VALUES (1, 'https://live.example/a', '2020-01-01 12:00:00', '2020-01-01 12:00:00.500')");
+
+        $this->adapt('generic', $site, null);
+
+        self::assertSame(['https://stage.example/a', '2020-01-01 12:00:00', '2020-01-01 12:00:00.500'], $this->admin->query('SELECT url, ts, dt FROM wp_times')?->fetch(PDO::FETCH_NUM));
+    }
+
     // ------------------------------------------------------------------------------------------------------ the sites
 
     /** Makes the files and tables of a live site of this type and backs them up; returns the first part of the backup. */

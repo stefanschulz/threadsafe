@@ -204,6 +204,10 @@ final class TableRewriter
     {
         $assignments = implode(', ', array_map(fn (string $c): string => $this->db->quote($c) . ' = ?', array_keys($set)));
         $conditions = implode(' AND ', array_map(fn (string $c): string => $this->db->quote($c) . ' = ?', array_keys($key)));
+        // a changed address does not make the row newer: a column that would take the current time keeps its value
+        foreach (array_diff($table->onUpdate, array_keys($set)) as $column) {
+            $assignments .= ', ' . $this->db->quote($column) . ' = ' . $this->db->quote($column);
+        }
         $this->db->execute(
             'UPDATE ' . $this->db->quote($table->name) . " SET $assignments WHERE $conditions",
             [...array_values($set), ...array_values($key)],

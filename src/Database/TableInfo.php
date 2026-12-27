@@ -14,6 +14,7 @@ final readonly class TableInfo
      * @param list<string> $primaryKey  primary key columns in key order, empty if the table has no primary key
      * @param int          $rowEstimate approximate number of rows (from the storage engine statistics)
      * @param array<string, array{string, int}> $limits what a column holds at most: `['chars', n]` for char and varchar, `['bytes', n]` for the text types (by column name; a column that is not listed has no known limit)
+     * @param list<string> $onUpdate columns that change by themselves when their row is updated (`ON UPDATE CURRENT_TIMESTAMP`)
      */
     public function __construct(
         public string $name,
@@ -21,6 +22,7 @@ final readonly class TableInfo
         public array $primaryKey,
         public int $rowEstimate,
         public array $limits = [],
+        public array $onUpdate = [],
     ) {
     }
 

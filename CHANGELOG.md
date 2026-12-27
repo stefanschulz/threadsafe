@@ -16,6 +16,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 - A backup of a site with tens of thousands of files in one directory spent minutes listing them.
 - A request of the API stayed "running" for good when the process that started its backup was ended at the wrong moment.
 - A worker started by a question of the API could be taken for a call of cron, so the System page showed a crontab that was not there.
+- Replacing the domain set columns with `ON UPDATE CURRENT_TIMESTAMP` to the current time in every row it changed.
 - The trigger could continue an interrupted backup while another backup was running. It now waits for the next call.
 - On MySQL, `JSON` columns kept the old domain after a restore or a migration, without a word in the report.
 - The adaptation of a restore or migration failed on a table with a generated text column that held the old domain.
