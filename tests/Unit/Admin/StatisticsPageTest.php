@@ -70,13 +70,25 @@ final class StatisticsPageTest extends TestCase
         self::assertStringContainsString('<dt>Space used</dt><dd>1 MB</dd>', $page);
         self::assertStringContainsString('<dt>Sites without a backup</dt><dd>1</dd>', $page);
         self::assertStringContainsString('<th scope="row"><a href="/profiles/blog">blog</a>', $page);
-        self::assertStringContainsString('<td class="num">1</td><td class="num">1 MB<span class="share">100.0 %</span></td>', $page);
+        self::assertStringContainsString('<td class="num" data-label="Backups">1 / &ndash;</td><td class="num" data-label="On request">0 / 3</td><td class="num" data-label="Pinned">0</td><td class="num" data-label="Faulty">0</td><td class="num" data-label="Space">1 MB<span class="share">100.0 %</span></td>', $page);
         self::assertStringContainsString('<a href="/profiles/empty">A &lt;b&gt; site</a>', $page);
-        self::assertStringContainsString('<td class="num">0</td><td class="num">0 KB<span class="share">0.0 %</span></td>', $page);
+        self::assertStringContainsString('<td class="num" data-label="Backups">0 / &ndash;</td><td class="num" data-label="On request">0 / 3</td><td class="num" data-label="Pinned">0</td><td class="num" data-label="Faulty">0</td><td class="num" data-label="Space">0 KB<span class="share">0.0 %</span></td>', $page);
         self::assertSame(2, substr_count($page, 'class="track"'));
         self::assertSame(1, substr_count($page, '<rect class="value" width="100.00%"'), 'no bar for a site without space');
         self::assertStringNotContainsString(' style=', $page, 'the content security policy forbids it');
         self::assertStringNotContainsString('unfinished or incomplete', $page);
+    }
+
+    public function testTheNumberOfBackupsStandsBesideWhatTheRetentionKeeps(): void
+    {
+        $this->fixture->profiles->save(SiteProfile::fromArray(['id' => 'blog', 'type' => 'generic', 'path' => $this->fixture->site, 'storage' => $this->fixture->storageDirectory, 'retention' => ['keep' => 5]]));
+        $pinned = $this->fixture->backup();
+        $storage = $this->fixture->storage();
+        $storage->writeSidecar($pinned, $storage->readSidecar($pinned)->withPinned(true));
+
+        $page = $this->page();
+
+        self::assertStringContainsString('<td class="num" data-label="Backups">0 / 5</td><td class="num" data-label="On request">0 / 3</td><td class="num" data-label="Pinned">1</td><td class="num" data-label="Faulty">0</td>', $page);
     }
 
     public function testWhatBrokenBackupsTakeIsNamed(): void

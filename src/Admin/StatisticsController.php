@@ -49,16 +49,21 @@ final class StatisticsController
             } elseif ($site['leftover'] > 0) {
                 $note = '<span class="share-note">' . Html::e(SpaceCheck::format($site['leftover'])) . ' of it in unfinished or incomplete backups</span>';
             }
+            // a cell names itself for a narrow screen, where the row is a block without the head of the table
+            $cell = static fn (string $label, string $value): string => '<td class="num" data-label="' . $label . '">' . ($site['readable'] ? $value : '?') . '</td>';
             $rows .= '<tr><th scope="row"><a href="' . Html::e($context->urls->to('/profiles/' . $profile->id)) . '">' . Html::e($profile->name) . '</a>'
                 . '<svg class="share-bar" aria-hidden="true" focusable="false"><rect class="track" width="100%" height="100%" rx="4"/>'
                 . ($width > 0 ? '<rect class="value" width="' . sprintf('%.2F', $width) . '%" height="100%" rx="4"/>' : '') . '</svg>' . $note . '</th>'
-                . '<td class="num">' . ($site['readable'] ? (string) $site['backups'] : '?') . '</td>'
-                . '<td class="num">' . ($site['readable'] ? Html::e(SpaceCheck::format($site['bytes'])) . '<span class="share">' . Html::e($share) . '</span>' : '?') . '</td></tr>';
+                . $cell('Backups', $site['counted'] . ' / ' . ($site['keep'] ?? '&ndash;'))
+                . $cell('On request', $site['requested'] . ' / ' . $site['keepRequested'])
+                . $cell('Pinned', (string) $site['pinned'])
+                . $cell('Faulty', (string) $site['faulty'])
+                . $cell('Space', Html::e(SpaceCheck::format($site['bytes'])) . '<span class="share">' . Html::e($share) . '</span>') . '</tr>';
         }
 
         $body .= '<h2>Space by site</h2>'
-            . '<div class="scroll"><table class="shares"><thead><tr><th scope="col">Site</th><th scope="col" class="num">Backups</th><th scope="col" class="num">Space</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
-            . '<p class="hint">The bar and the percentage are the share of a site in the space that all backups take. Backups counts the complete backups.'
+            . '<div class="scroll"><table class="shares"><thead><tr><th scope="col">Site</th><th scope="col" class="num">Backups</th><th scope="col" class="num">On request</th><th scope="col" class="num">Pinned</th><th scope="col" class="num">Faulty</th><th scope="col" class="num">Space</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
+            . '<p class="hint">The bar and the percentage are the share of a site in the space that all backups take. After a slash stands how many the retention of the profile keeps: of the backups (&ndash; without such a limit; limits by age or size are not shown) and, counted on their own, of those made on request. Pinned and faulty backups are in neither limit.'
             . ($totals['leftover'] > 0 ? ' ' . Html::e(SpaceCheck::format($totals['leftover'])) . ' of the space used is in unfinished or incomplete backups, which the dashboard does not count.' : '')
             . '</p>';
 

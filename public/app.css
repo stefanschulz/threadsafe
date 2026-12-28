@@ -311,6 +311,15 @@ table.shares .num { text-align: right; white-space: nowrap; font-variant-numeric
 .share { display: block; color: var(--text-soft); font-size: 0.85rem; }
 .share-note { display: block; margin-top: 0.25rem; color: var(--text-soft); font-size: 0.85rem; }
 .share-note.problem { color: var(--error); }
+/* on a narrow screen a site is a block: the name with its bar, below it the numbers, each with its own label */
+@media (max-width: 48rem) {
+  table.shares, table.shares tbody, table.shares tbody th { display: block; }
+  table.shares thead { display: none; }
+  table.shares tr { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+  table.shares tbody th { border-bottom: 0; }
+  table.shares td.num { flex: 1 0 5.5rem; text-align: left; border-bottom: 0; }
+  table.shares td.num::before { display: block; content: attr(data-label); color: var(--text-faint); font: 500 0.7rem/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+}
 code, pre { background: var(--recess); border: 1px solid var(--border); border-radius: 4px; font-family: var(--mono); font-size: 0.88em; }
 code { padding: 0.05rem 0.3rem; word-break: break-all; }
 pre { padding: 0.6rem 0.8rem; overflow-x: auto; }

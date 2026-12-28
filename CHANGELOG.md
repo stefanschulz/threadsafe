@@ -8,7 +8,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ### Added
 
-- A page *Statistics* in the web interface: the number of backups of every site and its share of the space that all backups take, with what unfinished and incomplete backups use named on its own.
+- A page *Statistics* in the web interface: the backups of every site beside the numbers its retention keeps (those on request, pinned and faulty ones in columns of their own), and its share of the space that all backups take, with what unfinished and incomplete backups use named on its own.
 
 ## [1.13.0] - 2026-12-28
 
