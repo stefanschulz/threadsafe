@@ -57,7 +57,7 @@ Call `status` until the state is `done` or `failed`, for example every few secon
 backup. A cron job of ThreadSafe is not needed for requested backups. One backup runs at a time; a request waits for another one. A request that has not started after a
 day, or that nobody asked about for a day, is dropped. An ended job is forgotten after 30 days; of the jobs that `maxAge` answered without making a backup, the newest 100 per client and profile are kept.
 
-`failed` has the codes `failed` (the log of the host says why), `unknown-profile`, `not-started` and `dropped`.
+`failed` has the codes `failed` (the log of the host says why), `unknown-profile`, `not-started`, `dropped`, `faulty` and `client-removed`. With `faulty` the backup was written, but its check found it faulty: the answer holds `backup` too, and it counts for the limit of one backup an hour. `client-removed` means the client was removed while the request was open; its own calls are not accepted any more.
 
 ### Holding a backup
 

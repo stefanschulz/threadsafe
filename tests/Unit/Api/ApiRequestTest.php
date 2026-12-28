@@ -394,4 +394,17 @@ final class ApiRequestTest extends TestCase
 
         self::assertSame(['failed', 'not-started'], [$answer['state'], $answer['error']]);
     }
+
+    public function testTheGuideNamesEveryCodeOfAFailedJob(): void
+    {
+        $root = dirname(__DIR__, 3);
+        $queue = (string) file_get_contents($root . '/src/Api/ApiQueue.php');
+        preg_match_all('~(?:->fail\(\$job->id, |->drop\(\$job, \$run, |\$usable \? \'\' : )\'([a-z-]+)\'~', $queue, $codes);
+        preg_match('~^`failed` has the codes .*$~m', (string) file_get_contents($root . '/docs/API.md'), $line);
+
+        self::assertGreaterThanOrEqual(6, count(array_unique($codes[1])), 'the codes were found in the source');
+        foreach (array_unique($codes[1]) as $code) {
+            self::assertStringContainsString("`$code`", $line[0] ?? '', $code);
+        }
+    }
 }
