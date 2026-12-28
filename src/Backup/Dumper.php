@@ -557,11 +557,12 @@ final class Dumper implements Task
             return;
         }
         // A trigger body holds semicolons: the file uses the mysql client's DELIMITER command, as mysqldump does.
+        // The delimiter has a line of its own: a body may end in a comment, which would swallow one that follows it.
         $text = SqlWriter::header('triggers');
         foreach ($triggers as $trigger) {
             $text .= 'SET sql_mode = ' . SqlWriter::quote($trigger['sqlMode']) . ";\n"
                 . 'DROP TRIGGER IF EXISTS ' . SqlWriter::identifier($trigger['name']) . ";\n"
-                . "DELIMITER ;;\n" . $trigger['create'] . " ;;\nDELIMITER ;\n";
+                . "DELIMITER ;;\n" . $trigger['create'] . "\n;;\nDELIMITER ;\n";
         }
         $this->writeObjects($s, '_triggers.sql', $text);
     }

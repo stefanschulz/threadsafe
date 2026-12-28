@@ -12,6 +12,7 @@ use ThreadSafe\Backup\Dumper;
 use ThreadSafe\Database\Connection;
 use ThreadSafe\Database\DatabaseSettings;
 use ThreadSafe\Engine\Budget;
+use ThreadSafe\Restore\Importer;
 use ThreadSafe\Tests\Support\TempDirectory;
 use ThreadSafe\Tests\Support\TortureDatabase;
 
@@ -133,6 +134,32 @@ final class DumperTest extends IntegrationTestCase
         }
         self::assertSame([], $different, 'Every table of the shop must come back with the same checksum.');
         $this->source = '';   // do not drop the shop
+    }
+
+    /** MariaDB keeps a comment that follows the body; the delimiter must not end up inside it. */
+    public function testATriggerThatEndsWithACommentIsImported(): void
+    {
+        $this->admin->exec("CREATE DATABASE `{$this->source}` CHARACTER SET utf8mb4");
+        $this->admin->exec("CREATE TABLE `{$this->source}`.t (a INT NULL, b INT NULL) ENGINE=InnoDB");
+        $this->admin->exec("USE `{$this->source}`");
+        $this->admin->exec('CREATE TRIGGER t_dash BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a = 1; END -- done');
+        $this->admin->exec('CREATE TRIGGER t_hash BEFORE UPDATE ON t FOR EACH ROW BEGIN SET NEW.b = 2; END # done');
+        $directory = $this->tempDirectory();
+        $state = $this->dump('pdo', true, $directory, []);
+
+        foreach (['client', 'importer'] as $way) {
+            $this->admin->exec("DROP DATABASE IF EXISTS `{$this->copy}`");
+            $this->admin->exec("CREATE DATABASE `{$this->copy}` CHARACTER SET utf8mb4");
+            if ($way === 'client') {
+                $this->importAll($directory, $state);
+            } else {
+                $importer = new Importer(Connection::open(new DatabaseSettings('db', 3306, $this->copy, 'root', self::password(), '', 'pdo')));
+                self::assertTrue($importer->tick($importer->initialState(['directory' => $directory]), Budget::unlimited())->finished);
+            }
+            $this->admin->exec("INSERT INTO `{$this->copy}`.t VALUES (NULL, NULL)");
+            $this->admin->exec("UPDATE `{$this->copy}`.t SET a = a");
+            self::assertSame('1:2', $this->value("SELECT CONCAT(a, ':', b) FROM `{$this->copy}`.t"), $way);
+        }
     }
 
     /**
