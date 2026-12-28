@@ -203,5 +203,7 @@ final class AccessKeyAndSessionsTest extends TestCase
         self::assertSame('/x/y.zip', $sessions->load($token)['archive'] ?? null);
         $sessions->destroy($token);
         self::assertNull($sessions->load($token));
+        $sessions->save($token, $data);
+        self::assertNull($sessions->load($token), 'saving does not bring an ended session back');
     }
 }
