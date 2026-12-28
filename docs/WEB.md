@@ -100,7 +100,7 @@ Wrong passwords are slowed down: after three, the next try has to wait 5 seconds
 
 ### The menu and the colour scheme
 
-The menu is on the left: **Dashboard**, **Schedule**, **System**, each with an icon and a name; at the top the logo of ThreadSafe, at the bottom the colour scheme and **Log out**. The arrow at the top **folds the menu to the icons** (the names are then in the tooltips and stay available to screen readers); on a narrow screen the menu is always folded. The **switch at the bottom has three positions: Auto** (the scheme of your system or browser, the default), **Light** and **Dark**. Both choices are kept in two cookies of this page (`threadsafe_nav`, `threadsafe_theme`; they hold one word each, are sent to no one else and have no other use), so the next page is drawn right from the start. The switch and the arrow need script; without script the menu is open and the scheme is the system's. Before the login the page has the mark and the switch in a bar on top. The look is described in [DESIGN.md](DESIGN.md).
+The menu is on the left: **Dashboard**, **Schedule**, **Statistics**, **System**, each with an icon and a name; at the top the logo of ThreadSafe, at the bottom the colour scheme and **Log out**. The arrow at the top **folds the menu to the icons** (the names are then in the tooltips and stay available to screen readers); on a narrow screen the menu is always folded. The **switch at the bottom has three positions: Auto** (the scheme of your system or browser, the default), **Light** and **Dark**. Both choices are kept in two cookies of this page (`threadsafe_nav`, `threadsafe_theme`; they hold one word each, are sent to no one else and have no other use), so the next page is drawn right from the start. The switch and the arrow need script; without script the menu is open and the scheme is the system's. Before the login the page has the mark and the switch in a bar on top. The look is described in [DESIGN.md](DESIGN.md).
 
 ### Dashboard
 
@@ -120,6 +120,14 @@ A card for every site, kept short: the **name** in bold with a **pencil** beside
 | the site directory no longer exists | |
 
 A card is **Healthy**, **Needs a look** or **Problem**; the words are on the badge, the colour is only a help. Above the cards is a **filter by website type**: *All* and one entry per type that your profiles have (for example *Other website*, *PrestaShop 9*), each with its number; the chosen one is brass. The entries are links (`/?type=prestashop9`), so the choice is in the address, can be bookmarked and works without script; an unknown type shows all. The totals and the activity below are not filtered. The two ways to a new site are **buttons at the top of the page**, next to the title: **New profile** and **New site with an agent** (a site that cannot run ThreadSafe, [CONNECTOR.md](CONNECTOR.md)). They stay in sight however many sites there are; only while there are no sites yet, the page also shows two empty tiles with a plus for them. Every card has **three lines, always the same, each with an icon in place of its label** (a tooltip names it): the **last backup** (date, time and state, a link to it; *No backup yet*), the **next backup** (*not scheduled* where the profile has no schedule, *paused* while it is paused) and the **schedule** in words (*Every day at 03:30*, *No schedule*). A profile whose file is damaged has a card of its own with the reason. Everything on the dashboard is read cheaply (the small `.json` file next to every backup, the disk, the run records): it opens no archive and asks no database. The database is tried only by the **Test the connection** button.
+
+### Statistics
+
+How many backups every site has, and how the space that they take is spread over the sites. Above, the number of sites, of backups and the space in total (and, if there are any, the number of sites without a backup). Below, one row per site, the one with the most space first: its name (a link to its profile) with a bar for its share of the total, the number of its backups, and its space with that share in percent.
+
+*Backups* counts the complete backups, as the dashboard does. The space counts everything that belongs to a backup of the site in its storage directory, also what is left of an **unfinished or incomplete** backup: it takes the room too. That part is named under the bar, and below the table for all sites, so a total that is higher than *In storage* on the dashboard is explained. What a removed profile left behind is not counted. A backup that is being made shows as unfinished while it runs.
+
+Like the dashboard, the page reads the small files next to the backups and the sizes of files; it opens no database and writes nothing.
 
 ### Site profiles
 

@@ -162,6 +162,7 @@ final class Kernel
         $retention = new RetentionController($services);
         $keys = new KeysController($services);
         $schedule = new ScheduleController($services);
+        $statistics = new StatisticsController($services);
         $router = new Router();
         $router->add('GET', '/login', $auth->loginPage(...), public: true);
         $router->add('POST', '/login', $auth->login(...), public: true);
@@ -171,6 +172,7 @@ final class Kernel
         $router->add('POST', '/login/passkey', $auth->passkeyLogin(...), public: true);
         $router->add('POST', '/logout', $auth->logout(...));
         $router->add('GET', '/', $dashboard->index(...));
+        $router->add('GET', '/statistics', $statistics->index(...));
         $router->add('GET', '/profiles', $profiles->index(...)); // the list moved to the dashboard; the address redirects
         $router->add('POST', '/profiles', $profiles->create(...));
         $router->add('GET', '/new-profile', $profiles->newForm(...));

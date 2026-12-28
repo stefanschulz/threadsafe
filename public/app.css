@@ -302,6 +302,15 @@ details.help[open] > summary { color: var(--text); border-color: var(--brass-edg
 .stat dd { margin: 0.15rem 0 0; color: var(--text); font: 600 1.75rem/1.25 var(--sans); }
 .stat.warning dd { color: var(--warning); }
 .stat.problem dd { color: var(--error); }
+/* the statistics page: a table of the sites; under each name a bar with its share of the space, the numbers beside it */
+table.shares tbody th { width: 100%; color: var(--text); font: 400 1rem/1.5 var(--sans); letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
+table.shares .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.share-bar { display: block; width: 100%; height: 0.5rem; margin-top: 0.35rem; }
+.share-bar .track { fill: var(--recess); }
+.share-bar .value { fill: var(--brass); }
+.share { display: block; color: var(--text-soft); font-size: 0.85rem; }
+.share-note { display: block; margin-top: 0.25rem; color: var(--text-soft); font-size: 0.85rem; }
+.share-note.problem { color: var(--error); }
 code, pre { background: var(--recess); border: 1px solid var(--border); border-radius: 4px; font-family: var(--mono); font-size: 0.88em; }
 code { padding: 0.05rem 0.3rem; word-break: break-all; }
 pre { padding: 0.6rem 0.8rem; overflow-x: auto; }

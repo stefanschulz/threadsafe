@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Added
+
+- A page *Statistics* in the web interface: the number of backups of every site and its share of the space that all backups take, with what unfinished and incomplete backups use named on its own.
+
 ## [1.13.0] - 2026-12-28
 
 **Fixes for restore, backup and schedule**: a restore no longer touches tables that are not its own, survives a lost run state without importing twice, and handles triggers, system versioned tables and `JSON` columns correctly; the web interface has fixes too, one of them for ending a session, so update soon. Restore with the `threadsafe-restore.php` of this release. **Connectors:** they carry the backup engine, so update them (triggers, directories with very many files). Proven by the unit tests and by the whole Docker stack on MariaDB 10.11, MySQL 8.4 and MariaDB 11.8, except the change to ending a session, which ran on MariaDB 10.11 only.
