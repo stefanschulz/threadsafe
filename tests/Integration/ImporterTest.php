@@ -299,6 +299,28 @@ final class ImporterTest extends IntegrationTestCase
         self::assertStringNotContainsString('NO_AUTO_CREATE_USER', $state['warnings'][0]);
     }
 
+    /** A backup made before the dumper left the database name out: the trigger must still go to the database of the restore. */
+    public function testATriggerNamedWithItsDatabaseStaysInTheRestoredOne(): void
+    {
+        $other = $this->copy . '_other';
+        $directory = $this->tempDirectory();
+        file_put_contents($directory . '/0001_t.sql', "DROP TABLE IF EXISTS `t`;\nCREATE TABLE `t` (`a` int NULL, `b` int NULL) ENGINE=InnoDB;\n");
+        file_put_contents($directory . '/_triggers.sql', "DROP TRIGGER IF EXISTS `t_name`;\nDELIMITER ;;\nCREATE TRIGGER $other.t_name BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1\n;;\nDELIMITER ;\n"
+            . "DROP TRIGGER IF EXISTS `t_table`;\nDELIMITER ;;\nCREATE DEFINER=CURRENT_USER TRIGGER t_table BEFORE UPDATE ON `$other`.`t` FOR EACH ROW SET NEW.b = 2\n;;\nDELIMITER ;\n");
+        $this->admin->exec("CREATE DATABASE `{$this->copy}` CHARACTER SET utf8mb4");
+        $this->admin->exec("CREATE DATABASE `$other` CHARACTER SET utf8mb4");
+        $this->admin->exec("CREATE TABLE `$other`.t (a int NULL, b int NULL) ENGINE=InnoDB");
+
+        try {
+            $this->import($directory, 'pdo', false, []);
+
+            self::assertSame(0, (int) $this->value("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = '$other'"));
+            self::assertSame(2, (int) $this->value("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = '{$this->copy}'"));
+        } finally {
+            $this->admin->exec("DROP DATABASE IF EXISTS `$other`");
+        }
+    }
+
     public function testAnErrorNamesTheFileAndThePositionButNotTheValues(): void
     {
         $directory = $this->tempDirectory();

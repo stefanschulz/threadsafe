@@ -9,6 +9,7 @@ use ThreadSafe\Backup\SqlWriter;
 use ThreadSafe\Database\Connection;
 use ThreadSafe\Database\DatabaseError;
 use ThreadSafe\Database\SchemaInspector;
+use ThreadSafe\Database\TriggerStatement;
 use ThreadSafe\Engine\Budget;
 use ThreadSafe\Engine\TickOutcome;
 
@@ -371,6 +372,10 @@ final class Importer
     private function execute(SqlStatement $statement, ?PrefixRewriter $rewriter, string $file, int $offset): ?string
     {
         $sql = $rewriter === null ? $statement->text : $rewriter->rewrite($statement->text);
+        if (str_ends_with($file, '_triggers.sql')) {
+            // backups made before the dumper did this can name their database, which need not be the one of this restore
+            $sql = TriggerStatement::unqualified($sql);
+        }
         try {
             $this->db->run($sql);
             if (preg_match('~\A(?:\s|--[^\n]*\n|#[^\n]*\n|/\*(?!!).*?\*/)*(?:INSERT|UPDATE)\b~is', $sql) === 1) {

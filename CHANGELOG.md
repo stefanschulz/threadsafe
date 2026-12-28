@@ -16,6 +16,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 - A backup of a site with tens of thousands of files in one directory spent minutes listing them.
 - A request of the API stayed "running" for good when the process that started its backup was ended at the wrong moment.
 - A worker started by a question of the API could be taken for a call of cron, so the System page showed a crontab that was not there.
+- A MariaDB trigger that was created with the database before its name or its table (`CREATE TRIGGER shop.name ...`) kept that name in the backup: a restore into another database on the same server failed with a message, or made the trigger in the source database. The name is now left out, also when an existing backup is restored in ThreadSafe. The body of a trigger is restored as written.
 - The API guide did not name the error codes `faulty` and `client-removed` of a failed request.
 - A backup with a trigger whose body ends in a comment (`-- ...`, `# ...`) could not be restored on MariaDB. This is corrected for backups made from now on; make a new backup of such a site.
 - Replacing the domain set columns with `ON UPDATE CURRENT_TIMESTAMP` to the current time in every row it changed.

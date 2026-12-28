@@ -7,6 +7,7 @@ namespace ThreadSafe\Backup;
 use InvalidArgumentException;
 use ThreadSafe\Database\Connection;
 use ThreadSafe\Database\DatabaseError;
+use ThreadSafe\Database\TriggerStatement;
 use ThreadSafe\Engine\Budget;
 use ThreadSafe\Engine\Task;
 use ThreadSafe\Engine\TickOutcome;
@@ -562,7 +563,7 @@ final class Dumper implements Task
         foreach ($triggers as $trigger) {
             $text .= 'SET sql_mode = ' . SqlWriter::quote($trigger['sqlMode']) . ";\n"
                 . 'DROP TRIGGER IF EXISTS ' . SqlWriter::identifier($trigger['name']) . ";\n"
-                . "DELIMITER ;;\n" . $trigger['create'] . "\n;;\nDELIMITER ;\n";
+                . "DELIMITER ;;\n" . TriggerStatement::unqualified($trigger['create']) . "\n;;\nDELIMITER ;\n";
         }
         $this->writeObjects($s, '_triggers.sql', $text);
     }

@@ -162,6 +162,25 @@ final class DumperTest extends IntegrationTestCase
         }
     }
 
+    /** MariaDB keeps a database name that was written before the trigger or its table; the copy must not reach back to the source. */
+    public function testATriggerNamedWithItsDatabaseGoesToTheCopy(): void
+    {
+        $this->admin->exec("CREATE DATABASE `{$this->source}` CHARACTER SET utf8mb4");
+        $this->admin->exec("CREATE TABLE `{$this->source}`.t (a INT NULL, b INT NULL) ENGINE=InnoDB");
+        $this->admin->exec("USE `{$this->source}`");
+        $this->admin->exec("CREATE TRIGGER `{$this->source}`.t_name BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1");
+        $this->admin->exec("CREATE TRIGGER t_table BEFORE UPDATE ON `{$this->source}`.`t` FOR EACH ROW SET NEW.b = 2");
+        $directory = $this->tempDirectory();
+        $state = $this->dump('pdo', true, $directory, []);
+
+        self::assertStringNotContainsString($this->source, (string) file_get_contents($directory . '/_triggers.sql'));
+        $this->admin->exec("CREATE DATABASE `{$this->copy}` CHARACTER SET utf8mb4");
+        $this->importAll($directory, $state);
+        $this->admin->exec("INSERT INTO `{$this->copy}`.t VALUES (NULL, NULL)");
+        $this->admin->exec("UPDATE `{$this->copy}`.t SET a = a");
+        self::assertSame('1:2', $this->value("SELECT CONCAT(a, ':', b) FROM `{$this->copy}`.t"));
+    }
+
     /**
      * Cells far above the limit are read in pieces with little memory. The pieces put together give the cell again - checked
      * by reading the dump file back line by line, because a cell of 40 MB cannot be imported by a server whose
