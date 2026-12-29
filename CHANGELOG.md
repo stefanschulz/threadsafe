@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Added
+
+- A site can be made inactive (*Settings* of the profile, or `profile edit --inactive`): no scheduled or requested backups, nothing removed by retention, and no warnings, until it is made active again. Its profile and backups stay.
+
 ## [1.14.0] - 2026-12-28
 
 **A statistics page**: the web interface shows the backups of every site and how the space they take is spread over the sites.

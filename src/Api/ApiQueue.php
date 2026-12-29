@@ -63,11 +63,12 @@ final class ApiQueue
         if (!$client->mayAccess($profile) || !$this->profiles->exists($profile)) {
             throw new ApiRefusal('unknown-profile', 'This client has no such profile.', 404);
         }
+        $inactive = $this->profiles->load($profile)->inactive;
         $this->tidy();
         $now = ($this->clock)();
         $young = $maxAge === null ? null : $this->newestUsable($profile, $now - $maxAge);
 
-        return $this->jobs->change(function (array &$jobs) use ($client, $profile, $requestId, $reason, $young, $now): ApiJob {
+        return $this->jobs->change(function (array &$jobs) use ($client, $profile, $requestId, $reason, $young, $now, $inactive): ApiJob {
             foreach ($jobs as $job) {
                 if ($job->client === $client->name && $job->requestId === $requestId) {
                     if ($job->profile !== $profile) {
@@ -76,6 +77,9 @@ final class ApiQueue
 
                     return $jobs[$job->id] = $job->with(['seen' => $now]);
                 }
+            }
+            if ($inactive) {
+                throw new ApiRefusal('inactive-profile', 'This profile is inactive: no backup is made of it until it is switched on again.', 409);
             }
             $id = bin2hex(random_bytes(12));
             $new = new ApiJob($id, $client->name, $profile, $requestId, $reason, ApiJob::QUEUED, $now, $now);
@@ -196,6 +200,11 @@ final class ApiQueue
     {
         if (!$this->profiles->exists($job->profile)) {
             $this->fail($job->id, 'unknown-profile', 'The profile does not exist any more.');
+
+            return null;
+        }
+        if ($this->profiles->load($job->profile)->inactive) {
+            $this->fail($job->id, 'inactive-profile', 'The profile was made inactive before the backup began.');
 
             return null;
         }

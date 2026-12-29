@@ -114,7 +114,9 @@ final class ProfileController
             $warnings .= '</ul>';
         }
         $summary = '<section class="card profile-summary ' . Html::e($level) . '"><div class="badges"><span class="badge">' . Html::e(TypeFilter::title(PluginRegistry::load(), $profile->type)) . '</span>'
-            . '<span class="badge ' . Html::e($level) . '">' . Html::e(Overview::label($level)) . '</span></div>'
+            . ($profile->inactive
+                ? '<span class="badge paused">Inactive</span></div>'
+                : '<span class="badge ' . Html::e($level) . '">' . Html::e(Overview::label($level)) . '</span></div>')
             . '<dl class="facts">' . self::siteFact($profile) . self::fact('Backups', '<code class="path">' . self::breakable($profile->storage) . '</code>') . '</dl>'
             . $warnings . '</section>';
 
@@ -139,7 +141,8 @@ final class ProfileController
             }
             $content = '<section class="block"><h2>Settings</h2><dl class="facts roomy">' . $facts . '</dl>'
                 . '<div class="actions"><a class="button secondary" href="' . Html::e($context->urls->to("/profiles/$id/edit")) . '">Edit</a> '
-                . View::form($context, "/profiles/$id/test", '<button type="submit" class="secondary">Test the connection</button>', 'inline')
+                . View::form($context, "/profiles/$id/test", '<button type="submit" class="secondary">Test the connection</button>', 'inline') . ' '
+                . View::form($context, "/profiles/$id/active", '<input type="hidden" name="active" value="' . ($profile->inactive ? '1' : '0') . '"><button type="submit" class="secondary">' . ($profile->inactive ? 'Make active' : 'Make inactive') . '</button>', 'inline')
                 . ($profile->remote === null ? ' <a class="button secondary" href="' . Html::e($context->urls->to("/profiles/$id/keys")) . '">Keys</a>' : '') . '</div></section>'
                 . '<section class="block"><h2>Remove</h2><p class="hint">Takes the profile out of ThreadSafe; its backups stay on disk (the next page asks what to do with them).</p>'
                 . '<p><a class="button danger" href="' . Html::e($context->urls->to("/profiles/$id/delete")) . '">Remove the profile</a></p></section>';
@@ -230,6 +233,27 @@ final class ProfileController
         $this->services->audit->record('profile.tested', $context->user() ?? '-', $context->request->remoteAddress, ['profile' => $profile->id, 'passed' => $report->passed()]);
 
         return View::page($context, 'Test of ' . $profile->name, View::report($report) . '<p><a href="' . Html::e($context->urls->to('/profiles/' . $profile->id)) . '">Back to the profile</a></p>', '/');
+    }
+
+    /**
+     * Switches a site off or on (the field `active`: `1` or `0`). The profile is stored without a connection test: the site of a finished project
+     * may well not be reachable.
+     *
+     * @param array<string, string> $params
+     */
+    public function activate(Context $context, array $params): Response
+    {
+        $profile = $this->find($params['id'] ?? '');
+        if ($profile === null) {
+            return $this->missing($context);
+        }
+        $active = $context->request->post('active') === '1';
+        $result = $this->service()->store($profile->with(['inactive' => !$active]), test: false);
+        if ($result->stored) {
+            $this->services->audit->record($active ? 'profile.activated' : 'profile.deactivated', $context->user() ?? '-', $context->request->remoteAddress, ['profile' => $profile->id]);
+        }
+
+        return Response::redirect($context->urls->to('/profiles/' . $profile->id . '?tab=settings'));
     }
 
     /**

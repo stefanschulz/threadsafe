@@ -675,4 +675,26 @@ final class ProfilePagesTest extends TestCase
         self::assertStringContainsString('<div class="stat"><dt>Sites</dt><dd>1</dd></div>', $dashboard->body);
         self::assertStringContainsString('href="/profiles/blog"', $dashboard->body);
     }
+
+    public function testASiteIsSwitchedOffAndOnAndEditingKeepsIt(): void
+    {
+        $this->create();
+        self::assertStringContainsString('Make inactive', $this->browser->get('/profiles/blog?tab=settings')->body);
+
+        $response = $this->browser->post('/profiles/blog/active', ['active' => '0']);
+
+        self::assertSame(303, $response->status, $response->body);
+        self::assertTrue($this->store()->load('blog')->inactive);
+        $dashboard = $this->browser->get('/')->body;
+        self::assertStringContainsString('>Inactive</span>', $dashboard);
+        self::assertStringNotContainsString('There is no backup yet.', $dashboard, 'nothing needs a look');
+        self::assertStringContainsString('Make active', $this->browser->get('/profiles/blog?tab=settings')->body);
+
+        self::assertSame(303, $this->browser->post('/profiles/blog', $this->fields(['name' => 'Renamed']))->status);
+        self::assertTrue($this->store()->load('blog')->inactive);
+
+        $this->browser->post('/profiles/blog/active', ['active' => '1']);
+        self::assertFalse($this->store()->load('blog')->inactive);
+        self::assertStringContainsString('There is no backup yet.', $this->browser->get('/')->body);
+    }
 }

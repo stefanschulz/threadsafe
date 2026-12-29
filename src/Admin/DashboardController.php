@@ -69,7 +69,10 @@ final class DashboardController
             $cards .= TypeFilter::render($context, '/', $byType, count($overview['cards']), $selected);
         }
         $cards .= '<div class="cards">';
-        foreach ($overview['cards'] as $card) {
+        // the inactive sites after the others, each group by name
+        $ordered = $overview['cards'];
+        usort($ordered, static fn (array $a, array $b): int => $a['profile']->inactive <=> $b['profile']->inactive);
+        foreach ($ordered as $card) {
             if ($selected === null || $card['profile']->type === $selected) {
                 $cards .= $this->card($context, $card, $trigger['next'][$card['profile']->id] ?? null);
             }
@@ -103,7 +106,8 @@ final class DashboardController
         $good = $card['lastGood'];
         $id = $profile->id;
         $level = (string) $card['level'];
-        $word = Overview::label($level);
+        $word = $profile->inactive ? 'Inactive' : Overview::label($level);
+        $badge = $profile->inactive ? 'paused' : $level;
 
         $application = '';
         $reference = $good ?? $last;
@@ -115,7 +119,7 @@ final class DashboardController
         // the title is text, with a pencil beside it (a link with a tooltip and a name, no label); the way into the profile is the button below
         $html = '<article class="card ' . Html::e($level) . '"><header><div class="card-title"><h2>' . Html::e($profile->name) . '</h2>'
             . '<a class="icon-button" href="' . Html::e($context->urls->to("/profiles/$id/edit")) . '" title="Edit profile" aria-label="Edit ' . Html::e($profile->name) . '">' . Icons::svg('edit') . '</a></div>'
-            . '<span class="badge ' . Html::e($level) . '">' . Html::e($word) . '</span></header>'
+            . '<span class="badge ' . Html::e($badge) . '">' . Html::e($word) . '</span></header>'
             . '<p class="hint">' . Html::e($application !== '' ? $application : TypeFilter::title(PluginRegistry::load(), $profile->type)) . '</p>';
 
         // three lines that are always there, each with an icon in place of its label (a tooltip and a hidden text name it): the last backup,
@@ -134,6 +138,9 @@ final class DashboardController
             $nextBackup = $profile->schedule?->paused === true ? 'paused' : 'not scheduled';
         }
         $scheduling = $profile->schedule === null ? 'No schedule' : Html::e($profile->schedule->describe()) . ($profile->schedule->paused ? ' (paused)' : '');
+        if ($profile->inactive) {
+            $nextBackup = 'inactive';
+        }
         $html .= '<dl class="facts lines">' . $line('history', 'Last backup', $lastBackup) . $line('calendar', 'Next backup', $nextBackup) . $line('clock', 'Schedule', $scheduling) . '</dl>';
 
         if ($card['warnings'] !== []) {

@@ -190,7 +190,7 @@ final class ProfileService
         try {
             if ($profile->schedule === null) {
                 $this->scheduleStates()->delete($profile->id);
-            } elseif ($previous?->schedule === null || !$previous->schedule->sameTimes($profile->schedule) || $previous->schedule->paused !== $profile->schedule->paused) {
+            } elseif ($previous?->schedule === null || !$previous->schedule->sameTimes($profile->schedule) || $previous->schedule->paused !== $profile->schedule->paused || $previous->inactive !== $profile->inactive) {
                 $this->scheduleStates()->save($profile->id, new ScheduleState((new DateTimeImmutable())->getTimestamp()));
             }
         } catch (ScheduleException) {

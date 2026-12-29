@@ -147,7 +147,8 @@ final class ProfileForm
             $data['encryption'] = $keys === [] ? null : ['recipients' => $keys];
         }
         if ($current !== null) {
-            $data += array_intersect_key($current->toArray(), array_flip(['schedule', 'retention', 'encryption']));
+            // whether the site is inactive is switched on its own page, not in this form
+            $data += array_intersect_key($current->toArray(), array_flip(['schedule', 'retention', 'encryption', 'inactive']));
         }
 
         $compression = trim($values['compression'] ?? '');

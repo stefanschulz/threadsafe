@@ -276,4 +276,18 @@ final class SchedulerTest extends TestCase
         self::assertNull($this->store->load('shop'));
     }
 
+
+    public function testAnInactiveSiteIsNeverDueAndHasNoNextRun(): void
+    {
+        $scheduler = $this->scheduler();
+        $inactive = self::profile('shop', '03:00')->with(['inactive' => true]);
+        $this->store->save('shop', new ScheduleState(self::at('2026-10-20 00:00:00')->getTimestamp()));
+
+        $plan = $scheduler->plan([$inactive], self::at('2026-10-22 03:30:00'));
+
+        self::assertSame([[], []], [$plan->due, $plan->skipped]);
+        self::assertNull($scheduler->next($inactive, self::at('2026-10-22 12:00:00')));
+        self::assertTrue($inactive->toArray()['inactive'] ?? false);
+        self::assertArrayNotHasKey('inactive', $inactive->with(['inactive' => false])->toArray(), 'an active profile is written as before');
+    }
 }

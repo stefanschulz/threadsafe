@@ -87,6 +87,8 @@ final class ProfileCommand implements Command
             new OptionSpec('no-schedule', 'edit: no scheduled backups any more'),
             new OptionSpec('pause-schedule', 'edit: keep the schedule, but make no backups by it until it is resumed'),
             new OptionSpec('resume-schedule', 'edit: make backups by the schedule again (counted from now)'),
+            new OptionSpec('inactive', 'The site needs no backups for now: no scheduled or requested backups, nothing removed by retention, no warnings'),
+            new OptionSpec('active', 'edit: the site is backed up again'),
             new OptionSpec('keep', 'Retention: keep at most this many backups', takesValue: true, valueName: 'N'),
             new OptionSpec('keep-requested', 'Retention: keep at most this many of the backups made on request (default 3)', takesValue: true, valueName: 'N'),
             new OptionSpec('max-age-days', 'Retention: remove backups older than this many days', takesValue: true, valueName: 'DAYS'),
@@ -321,6 +323,12 @@ final class ProfileCommand implements Command
         if ($input->has('prefix-tables-only') || $input->has('all-tables')) {
             $data['prefixTablesOnly'] = $input->has('prefix-tables-only');
         }
+        if ($input->has('inactive') && $input->has('active')) {
+            throw new UsageError('--inactive and --active contradict each other.');
+        }
+        if ($input->has('inactive') || $input->has('active')) {
+            $data['inactive'] = $input->has('inactive');
+        }
         if ($input->has('compression')) {
             $level = $input->value('compression');
             if ($level === null || preg_match('/^\d$/', $level) !== 1) {
@@ -491,6 +499,9 @@ final class ProfileCommand implements Command
         if ($profile->remote !== null) {
             $output->writeln('  site:       on another machine; agent at ' . $profile->remote->url . ' (fingerprint of the secret ' . implode('-', str_split($profile->remote->fingerprint(), 4)) . ($profile->remote->plainHttp ? ', plain http accepted' : '') . ')');
             $output->writeln("  storage:    {$profile->storage}");
+        if ($profile->inactive) {
+            $output->writeln('  state:      inactive (no scheduled or requested backups, nothing removed by itself)');
+        }
             $output->writeln('  made on the site: what is backed up, the database, what is left out and the keys are set there');
             $this->showScheduling($profile, $output);
             if ($profile->note !== '') {
@@ -561,7 +572,7 @@ final class ProfileCommand implements Command
         }
         $width = max(array_map(static fn (SiteProfile $p): int => strlen($p->id), $profiles) ?: [2]);
         foreach ($profiles as $profile) {
-            $output->writeln(sprintf('%s  %s  %s', str_pad($profile->id, $width), str_pad($profile->type, 12), $profile->remote !== null ? 'agent at ' . $profile->remote->url : $profile->path));
+            $output->writeln(sprintf('%s  %s  %s', str_pad($profile->id, $width), str_pad($profile->type, 12), ($profile->remote !== null ? 'agent at ' . $profile->remote->url : $profile->path) . ($profile->inactive ? '  (inactive)' : '')));
         }
         foreach ($broken as $id) {
             $output->error("Profile \"$id\" is damaged: run \"profile show $id\" to see why.");

@@ -407,4 +407,15 @@ final class ApiRequestTest extends TestCase
             self::assertStringContainsString("`$code`", $line[0] ?? '', $code);
         }
     }
+
+    public function testAnInactiveProfileTakesNoRequestAndAQueuedOneDoesNotStart(): void
+    {
+        $queued = $this->ask();
+        $this->fixture->profiles->save($this->fixture->profiles->load('blog')->with(['inactive' => true]));
+
+        $job = $this->follow($queued);
+        self::assertSame(['failed', 'inactive-profile'], [$job['state'], $job['error'] ?? null], (string) json_encode($job));
+        [$status, $refused] = $this->call('/api/request', ['profile' => 'blog', 'requestId' => 'r2']);
+        self::assertSame([409, 'inactive-profile'], [$status, $refused['error']]);
+    }
 }

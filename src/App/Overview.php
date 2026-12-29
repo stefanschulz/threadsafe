@@ -183,6 +183,12 @@ final class Overview
             $add(self::WARNING, 'Little free space in the storage directory: ' . SpaceCheck::format($free) . ' left, the last backup was ' . SpaceCheck::format($last->sidecar->size()) . '.');
         }
 
+        // an inactive site is not looked after: what would need a look in an active one is expected here
+        if ($profile->inactive) {
+            $warnings = [];
+            $level = self::OK;
+        }
+
         return [
             'profile' => $profile,
             'backups' => count(array_filter($entries, static fn (BackupEntry $e): bool => $e->sidecar !== null && $e->condition === BackupEntry::COMPLETE)),

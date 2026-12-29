@@ -194,4 +194,18 @@ final class RetentionServiceTest extends TestCase
         self::assertNull($this->service()->automatic($this->profile()));
         self::assertSame([], $this->service()->hourly());
     }
+
+    public function testNothingIsRemovedByItselfWhileTheSiteIsInactive(): void
+    {
+        foreach ([1, 40] as $days) {
+            $this->fake->make(self::days($days));
+        }
+        $this->rules(['maxAgeDays' => 30]);
+        $this->fixture->profiles->save($this->profile()->with(['inactive' => true]));
+
+        self::assertNull($this->service()->automatic($this->profile()));
+        self::assertSame([], $this->service()->hourly());
+        self::assertCount(2, glob($this->fixture->storageDirectory . '/blog_*.json') ?: []);
+        self::assertCount(1, $this->service()->preview($this->profile())->delete, 'the person still sees what the rules say');
+    }
 }

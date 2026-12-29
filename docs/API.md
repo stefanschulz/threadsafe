@@ -57,7 +57,7 @@ Call `status` until the state is `done` or `failed`, for example every few secon
 backup. A cron job of ThreadSafe is not needed for requested backups. One backup runs at a time; a request waits for another one. A request that has not started after a
 day, or that nobody asked about for a day, is dropped. An ended job is forgotten after 30 days; of the jobs that `maxAge` answered without making a backup, the newest 100 per client and profile are kept.
 
-`failed` has the codes `failed` (the log of the host says why), `unknown-profile`, `not-started`, `dropped`, `faulty` and `client-removed`. With `faulty` the backup was written, but its check found it faulty: the answer holds `backup` too, and it counts for the limit of one backup an hour. `client-removed` means the client was removed while the request was open; its own calls are not accepted any more.
+`failed` has the codes `failed` (the log of the host says why), `unknown-profile`, `not-started`, `dropped`, `faulty`, `client-removed` and `inactive-profile` (the profile was switched off before the backup began). With `faulty` the backup was written, but its check found it faulty: the answer holds `backup` too, and it counts for the limit of one backup an hour. `client-removed` means the client was removed while the request was open; its own calls are not accepted any more.
 
 ### Holding a backup
 
@@ -79,6 +79,7 @@ A refused call answers with `error`, `message` and, where waiting helps, `retryA
 | 404 | `unknown-profile`, `unknown-job`, `unknown-backup` | not there, or not for this client |
 | 405 | `method` | GET instead of POST, or the other way round |
 | 409 | `open-request` | a request for this profile has not ended |
+| 409 | `inactive-profile` | the profile is inactive: no backup is made of it (`docs/WEB.md`, "Inactive sites") |
 | 409 | `hold-limit` | clients hold 3 backups of this profile already |
 | 429 | `too-soon` | at most one backup an hour is made on request; only a backup that was written counts |
 

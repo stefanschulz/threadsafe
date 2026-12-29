@@ -13,7 +13,7 @@ Backup and migration for PHP web applications. One instance backs up many sites,
 - **Rebuilds a site from nothing:** the single file `threadsafe-restore.php` is a wizard that restores a backup on a host where nothing else is installed.
 - **Backs up a site that has no ThreadSafe:** the single file `threadsafe-backup.php` is a wizard (or a shell command) that makes a standard, by default encrypted backup of the site it lies in, hands it out for download and takes itself off again.
 - **Web interface:** all sites at a glance, backups with a progress bar, checks, downloads, schedules. The login can have a **second factor** (a code from an authenticator app, with recovery codes) and **passkeys** (a fingerprint, a face or a screen lock instead of password and code; the password stays the way back).
-- **Schedule and retention:** one cron job (or one address to fetch) starts every backup that is due; old backups are removed by rules you set. Backups can be **encrypted** in the format of [age](https://age-encryption.org/).
+- **Schedule and retention:** one cron job (or one address to fetch) starts every backup that is due; old backups are removed by rules you set. A site can be made inactive while it needs no backups. Backups can be **encrypted** in the format of [age](https://age-encryption.org/).
 - **Dev mode:** a live-to-dev copy that sends no mail, talks to no payment provider and is kept out of search engines.
 - **No lock-in:** a backup opens with `unzip` and the plain `mariadb` / `mysql` client. See [docs/BACKUP.md](docs/BACKUP.md) section 8.
 

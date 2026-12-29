@@ -24,7 +24,7 @@ final readonly class SiteProfile
 {
     public const string ID_PATTERN = '/^[a-z0-9][a-z0-9_-]{0,39}$/D';
 
-    private const array KEYS = ['id', 'name', 'type', 'path', 'database', 'storage', 'excludePaths', 'structureOnlyTables', 'useDefaultFilters', 'prefixTablesOnly', 'compression', 'partSize', 'note', 'schedule', 'retention', 'encryption', 'remote'];
+    private const array KEYS = ['id', 'name', 'type', 'path', 'database', 'storage', 'excludePaths', 'structureOnlyTables', 'useDefaultFilters', 'prefixTablesOnly', 'compression', 'partSize', 'note', 'schedule', 'retention', 'encryption', 'remote', 'inactive'];
 
     /** The website type of a remote profile whose application is not known to this machine (or not told yet). */
     public const string REMOTE_TYPE = 'remote';
@@ -57,6 +57,8 @@ final readonly class SiteProfile
         public ?EncryptionSettings $encryption = null,
         public ?RemoteSettings $remote = null,
         public bool $prefixTablesOnly = false,
+        /** A site that needs no backups for now: nothing is made or removed by itself, and nobody is warned about it. */
+        public bool $inactive = false,
     ) {
     }
 
@@ -134,6 +136,11 @@ final readonly class SiteProfile
             }
         }
 
+        $inactive = $data['inactive'] ?? false;
+        if (!is_bool($inactive)) {
+            throw new ProfileException('"inactive" must be true or false.');
+        }
+
         return new self(
             $id,
             $name,
@@ -152,6 +159,7 @@ final readonly class SiteProfile
             EncryptionSettings::fromArray($data['encryption'] ?? null),
             $remote,
             $prefixTablesOnly,
+            $inactive,
         );
     }
 
@@ -192,6 +200,7 @@ final readonly class SiteProfile
             ...$optional,
             // written only when set, so that a profile that does not use it stays readable by an older version
             ...($this->prefixTablesOnly ? ['prefixTablesOnly' => true] : []),
+            ...($this->inactive ? ['inactive' => true] : []),
         ];
     }
 

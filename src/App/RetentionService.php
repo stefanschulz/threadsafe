@@ -101,6 +101,10 @@ final class RetentionService
      */
     public function automatic(SiteProfile $profile): ?RetentionPlan
     {
+        // while a site is inactive nothing is removed by itself: its last backups would otherwise grow too old and go
+        if ($profile->inactive) {
+            return null;
+        }
         if ($profile->retention === null) {
             // no rules of the person to confirm: only the limit of the backups made on request
             return $this->preview($profile)->delete === [] ? null : $this->carryOut($profile, 'retention', '');
