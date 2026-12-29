@@ -686,7 +686,8 @@ final class ProfilePagesTest extends TestCase
         self::assertSame(303, $response->status, $response->body);
         self::assertTrue($this->store()->load('blog')->inactive);
         $dashboard = $this->browser->get('/')->body;
-        self::assertStringContainsString('>Inactive</span>', $dashboard);
+        self::assertStringContainsString('<span class="badge inactive">Inactive</span>', $dashboard);
+        self::assertStringContainsString('<article class="card inactive">', $dashboard);
         self::assertStringNotContainsString('There is no backup yet.', $dashboard, 'nothing needs a look');
         self::assertStringContainsString('Make active', $this->browser->get('/profiles/blog?tab=settings')->body);
 

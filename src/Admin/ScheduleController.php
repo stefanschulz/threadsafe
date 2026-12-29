@@ -211,7 +211,7 @@ final class ScheduleController
             $name = Html::e($row->profile->name);
             $runs = $row->schedule === null
                 ? '<span class="hint">Not scheduled</span>'
-                : Html::e($row->schedule->describe()) . ($row->paused() ? ' <span class="badge paused">Paused</span>' : '') . ($row->profile->inactive ? ' <span class="badge paused">Inactive</span>' : '');
+                : Html::e($row->schedule->describe()) . ($row->paused() ? ' <span class="badge paused">Paused</span>' : '') . ($row->profile->inactive ? ' <span class="badge inactive">Inactive</span>' : '');
             $next = $row->next === null ? '<span class="hint">-</span>' : $this->when($row->next->setTimezone($zone), $now)
                 . ($row->overlaps === [] ? '' : '<p class="hint">Starts with ' . Html::e($this->names($row->overlaps)) . ': they run one after the other.</p>');
             $pause = $row->schedule === null ? '' : ($row->paused()

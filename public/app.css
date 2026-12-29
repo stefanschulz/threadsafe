@@ -396,6 +396,7 @@ ul.plain { margin: 0; padding-left: 1.1rem; }
 .card.ok { border-left-color: var(--ok); }
 .card.warning { border-left-color: var(--warning); }
 .card.problem { border-left-color: var(--error); }
+.card.inactive { border-left-color: var(--border-strong); }   /* switched off: no status */
 /* the empty tile after the cards: a new profile; the whole surface is the link, the edge is grey because there is no status */
 .card.new { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; min-height: 8rem; color: var(--text-soft); font: 600 0.78rem/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; border-left-color: var(--border-strong); }
 .card.new .icon { width: 1.75rem; height: 1.75rem; }
@@ -514,6 +515,7 @@ dl.facts.lines { grid-template-columns: minmax(0, 1fr); gap: 0.45rem; margin: 0.
 .badge.ok { color: var(--ok); }
 .badge.warning { color: var(--warning); }
 .badge.problem { color: var(--error); }
+.badge.inactive { color: var(--text-soft); }
 ul.warnings { margin: 0.4rem 0; padding-left: 1.1rem; font-size: 0.92rem; }
 ul.warnings li.problem strong { color: var(--error); }
 ul.warnings li.warning strong { color: var(--warning); }

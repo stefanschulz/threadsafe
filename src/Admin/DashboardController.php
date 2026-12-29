@@ -107,7 +107,7 @@ final class DashboardController
         $id = $profile->id;
         $level = (string) $card['level'];
         $word = $profile->inactive ? 'Inactive' : Overview::label($level);
-        $badge = $profile->inactive ? 'paused' : $level;
+        $badge = $profile->inactive ? 'inactive' : $level;
 
         $application = '';
         $reference = $good ?? $last;
@@ -117,7 +117,7 @@ final class DashboardController
         }
 
         // the title is text, with a pencil beside it (a link with a tooltip and a name, no label); the way into the profile is the button below
-        $html = '<article class="card ' . Html::e($level) . '"><header><div class="card-title"><h2>' . Html::e($profile->name) . '</h2>'
+        $html = '<article class="card ' . Html::e($badge) . '"><header><div class="card-title"><h2>' . Html::e($profile->name) . '</h2>'
             . '<a class="icon-button" href="' . Html::e($context->urls->to("/profiles/$id/edit")) . '" title="Edit profile" aria-label="Edit ' . Html::e($profile->name) . '">' . Icons::svg('edit') . '</a></div>'
             . '<span class="badge ' . Html::e($badge) . '">' . Html::e($word) . '</span></header>'
             . '<p class="hint">' . Html::e($application !== '' ? $application : TypeFilter::title(PluginRegistry::load(), $profile->type)) . '</p>';

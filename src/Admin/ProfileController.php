@@ -113,9 +113,9 @@ final class ProfileController
             }
             $warnings .= '</ul>';
         }
-        $summary = '<section class="card profile-summary ' . Html::e($level) . '"><div class="badges"><span class="badge">' . Html::e(TypeFilter::title(PluginRegistry::load(), $profile->type)) . '</span>'
+        $summary = '<section class="card profile-summary ' . Html::e($profile->inactive ? 'inactive' : $level) . '"><div class="badges"><span class="badge">' . Html::e(TypeFilter::title(PluginRegistry::load(), $profile->type)) . '</span>'
             . ($profile->inactive
-                ? '<span class="badge paused">Inactive</span></div>'
+                ? '<span class="badge inactive">Inactive</span></div>'
                 : '<span class="badge ' . Html::e($level) . '">' . Html::e(Overview::label($level)) . '</span></div>')
             . '<dl class="facts">' . self::siteFact($profile) . self::fact('Backups', '<code class="path">' . self::breakable($profile->storage) . '</code>') . '</dl>'
             . $warnings . '</section>';
