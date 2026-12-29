@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-29
+
+**Inactive sites**: a site that needs no backups for a while, such as a project in development, can be switched off instead of removed, and switched on again later. **Connectors:** unchanged apart from their version. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8.
+
 ### Added
 
 - A site can be made inactive (*Settings* of the profile, or `profile edit --inactive`): no scheduled or requested backups, nothing removed by retention, and no warnings, until it is made active again. Its profile and backups stay.
