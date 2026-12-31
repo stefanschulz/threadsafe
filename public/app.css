@@ -545,4 +545,5 @@ svg.qr { display: block; width: 15rem; max-width: 100%; height: auto; margin: 0.
 }
 
 /* directories a backup could not read, with their tick boxes */
+table.unreadable { margin-bottom: 1rem; }   /* room above the button */
 table.unreadable .select { width: 1%; }
