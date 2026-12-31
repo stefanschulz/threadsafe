@@ -45,14 +45,14 @@ final class ApiClientController
                     '<input type="hidden" name="name" value="' . Html::e($client->name) . '"><fieldset><legend>' . Html::e($client->name) . ' may ask about</legend>'
                     . $this->boxes($profiles, $client->profiles) . '</fieldset><button type="submit">Save the profiles of ' . Html::e($client->name) . '</button>') . '</div></details>';
             }
-            $rows .= '<tr><td><strong>' . Html::e($client->name) . '</strong></td><td>' . Html::e(implode(', ', $names)) . $change . '</td><td><code>'
+            $rows .= '<tr><td><strong>' . Html::e($client->name) . '</strong></td><td class="profiles">' . Html::e(implode(', ', $names)) . $change . '</td><td><code>'
                 . Html::e(AgentPairing::readable(AgentPairing::fingerprint($client->secret))) . '</code></td><td>' . Html::e($client->created) . '</td><td>'
-                . View::form($context, '/system/api/remove', '<input type="hidden" name="name" value="' . Html::e($client->name) . '"><button type="submit" class="secondary">Remove ' . Html::e($client->name) . '</button>', 'inline')
+                . View::form($context, '/system/api/remove', '<input type="hidden" name="name" value="' . Html::e($client->name) . '"><button type="submit" class="secondary" aria-label="Remove the client ' . Html::e($client->name) . '">Remove</button>', 'inline')
                 . '</td></tr>';
         }
         $html .= View::block($rows === ''
             ? '<p>There is no client.</p>'
-            : '<div class="scroll"><table><thead><tr><th>Client</th><th>Profiles</th><th>Fingerprint</th><th>Made</th><th>Actions</th></tr></thead><tbody>' . $rows . '</tbody></table></div>');
+            : '<div class="scroll"><table class="clients"><thead><tr><th>Client</th><th>Profiles</th><th>Fingerprint</th><th>Made</th><th>Actions</th></tr></thead><tbody>' . $rows . '</tbody></table></div>');
 
         if ($profiles === []) {
             return $html . '<p>A client needs a site profile; there is none yet.</p>';
