@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+### Added
+
+- A directory that a backup could not read can be left out of later backups from the page: the result of a backup and the details of a backup list these directories to tick (or all at once), and *Leave out the ticked* adds them to the filters.
+
 ### Changed
 
 - The page of a running backup or check shows one line of what it does; before, a second line repeated it in nearly the same words.

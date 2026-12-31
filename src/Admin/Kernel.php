@@ -184,6 +184,7 @@ final class Kernel
         $router->add('GET', '/profiles/{id}/edit', $profiles->editForm(...));
         $router->add('POST', '/profiles/{id}/test', $profiles->test(...));
         $router->add('POST', '/profiles/{id}/active', $profiles->activate(...));
+        $router->add('POST', '/profiles/{id}/exclude', $profiles->exclude(...));
         $router->add('GET', '/profiles/{id}/delete', $profiles->confirmRemove(...));
         $router->add('POST', '/profiles/{id}/delete', $profiles->remove(...));
         $router->add('POST', '/profiles/{id}/backup', $backups->start(...));

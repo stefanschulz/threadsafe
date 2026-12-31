@@ -543,3 +543,6 @@ svg.qr { display: block; width: 15rem; max-width: 100%; height: auto; margin: 0.
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* directories a backup could not read, with their tick boxes */
+table.unreadable .select { width: 1%; }

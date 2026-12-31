@@ -128,6 +128,31 @@ final class CatalogPagesTest extends TestCase
         self::assertStringContainsString('<h2>Tables kept without their rows</h2><ul class="listing"><li><code>ps_log</code></li><li><code>ps_connections</code></li></ul>', $page->body);
     }
 
+    public function testDirectoriesThatCouldNotBeReadAreLeftOutByTicking(): void
+    {
+        $name = $this->backup();
+        $sidecar = $this->fixture->storageDirectory . '/' . $name->base() . '.json';
+        $data = json_decode((string) file_get_contents($sidecar), true, 512, JSON_THROW_ON_ERROR);
+        $data['manifest']['warnings'] = ['Cannot read the directory: /plugins/system/a<b/data', 'Cannot read the directory: /data', 'Cannot read the directory: /odd*name', 'PHP: something else'];
+        file_put_contents($sidecar, json_encode($data, JSON_THROW_ON_ERROR));
+        $route = '/profiles/blog/backups/' . $name->base();
+
+        $page = $this->browser->get($route)->body;
+        self::assertStringContainsString('<h2>Directories that could not be read</h2>', $page);
+        self::assertStringContainsString('name="dir_0" value="plugins/system/a&lt;b/data"', $page);
+        self::assertStringNotContainsString('value="odd*name"', $page, 'a pattern would match other names too');
+
+        $response = $this->browser->post('/profiles/blog/exclude', ['dir_1' => 'data', 'from' => 'backup:' . $name->base()]);
+        self::assertSame(303, $response->status, $response->body);
+        self::assertSame($route, $response->header('Location'));
+        $this->browser->post('/profiles/blog/exclude', ['dir_1' => 'data', 'from' => 'https://example.org/']);
+
+        self::assertSame(['/data'], $this->fixture->profiles->load('blog')->excludePaths, 'once, and anchored at the site root');
+        $page = $this->browser->get($route)->body;
+        self::assertStringContainsString('<code class="path">/data</code> <span class="hint">left out from the next backup on</span>', $page);
+        self::assertSame('/profiles/blog?tab=settings', $this->browser->post('/profiles/blog/exclude', ['dir_0' => 'x', 'from' => 'run:../..'])->header('Location'));
+    }
+
     public function testCheckingAnIntactBackupGoesInTicksAndEndsWithAnOk(): void
     {
         $name = $this->backup(['partSize' => 1048576]);

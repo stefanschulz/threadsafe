@@ -214,7 +214,8 @@ final class CatalogController
             $body .= '<h2>Tables kept without their rows</h2>' . self::listing($m->filters['structureOnlyTables'], 40);
         }
         if ($m->warnings !== []) {
-            $body .= View::warnings($m->warnings, 30);
+            $body .= View::warnings($m->warnings, 30)
+                . UnreadableDirectories::render($context, new ProfileStore($this->services->data . '/profiles'), $profileId, $m->warnings, "backup:$base");
         }
         if ($m->unsupportedObjects !== []) {
             $items = '';

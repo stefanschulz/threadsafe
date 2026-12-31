@@ -97,7 +97,7 @@ final class BackupController
                 . ' <a href="' . Html::e($context->urls->to('/profiles/' . $profile)) . '">Back to the profile</a></div>';
             $title = 'Backup failed';
         } else {
-            $body = $this->resultBox($run, $profileLink) . '<div class="actions">' . View::form($context, "/runs/$id/dismiss", '<button type="submit" class="secondary">Dismiss</button>', 'inline')
+            $body = $this->resultBox($context, $run, $profileLink) . '<div class="actions">' . View::form($context, "/runs/$id/dismiss", '<button type="submit" class="secondary">Dismiss</button>', 'inline')
                 . ' <a href="' . Html::e($context->urls->to('/profiles/' . $profile)) . '">Back to the profile</a></div>';
             $title = 'Backup finished';
         }
@@ -291,7 +291,7 @@ final class BackupController
         return '<progress id="run-progress" max="100"' . ($progress['percent'] !== null ? ' value="' . $progress['percent'] . '"' : '') . '>' . ($progress['percent'] ?? '') . '</progress>';
     }
 
-    private function resultBox(Run $run, string $profileLink): string
+    private function resultBox(Context $context, Run $run, string $profileLink): string
     {
         $result = $this->service()->result($run) ?? [];
         $parts = is_array($result['parts'] ?? null) ? $result['parts'] : [];
@@ -318,7 +318,8 @@ final class BackupController
         }
 
         return '<p class="flash ok" role="status">The backup of ' . $profileLink . ' is complete.</p>' . $table
-            . ($warnings === [] ? '' : View::warnings($warnings, 20));
+            . ($warnings === [] ? '' : View::warnings($warnings, 20)
+                . UnreadableDirectories::render($context, new ProfileStore($this->services->data . '/profiles'), (string) ($run->state['profileId'] ?? ''), $warnings, "run:{$run->id}"));
     }
 
     private static function reason(Run $run): string

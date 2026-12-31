@@ -8,6 +8,7 @@ use ThreadSafe\App\Detection;
 use ThreadSafe\App\BackupService;
 use ThreadSafe\App\Overview;
 use ThreadSafe\App\ProfileService;
+use ThreadSafe\Backup\Filters;
 use ThreadSafe\Core\Exception\GuardFailed;
 use ThreadSafe\Core\Paths;
 use ThreadSafe\Database\DatabaseSettings;
@@ -254,6 +255,46 @@ final class ProfileController
         }
 
         return Response::redirect($context->urls->to('/profiles/' . $profile->id . '?tab=settings'));
+    }
+
+    /**
+     * Adds the ticked directories, which a backup could not read, to the exclusions of the profile (the table below the warnings of a backup).
+     *
+     * @param array<string, string> $params
+     */
+    public function exclude(Context $context, array $params): Response
+    {
+        $profile = $this->find($params['id'] ?? '');
+        if ($profile === null) {
+            return $this->missing($context);
+        }
+        $filters = new Filters($profile->excludePaths);
+        $patterns = [];
+        foreach (array_keys($context->request->post) as $name) {
+            if (str_starts_with((string) $name, UnreadableDirectories::TICK)) {
+                $path = UnreadableDirectories::excludable((string) $context->request->post((string) $name));
+                if ($path !== null && !$filters->excludes($path, true)) {
+                    $patterns[] = '/' . $path;   // the leading slash anchors it at the site root, also a single name
+                }
+            }
+        }
+        if ($patterns === []) {
+            $context->flash('warning', 'Tick at least one directory first.');
+        } elseif (!$profile->isRemote()) {
+            $result = $this->service()->store($profile->with(['excludePaths' => [...$profile->excludePaths, ...$patterns]]), test: false);
+            if ($result->stored) {
+                $this->services->audit->record('profile.excluded', $context->user() ?? '-', $context->request->remoteAddress, ['profile' => $profile->id, 'paths' => implode(', ', $patterns)]);
+            }
+        }
+
+        // back to where the button was; nothing but a run or a backup of this profile
+        $from = (string) $context->request->post('from');
+        $back = '/profiles/' . $profile->id . '?tab=settings';
+        if (preg_match('/^(run|backup):([A-Za-z0-9_-][A-Za-z0-9._-]*)$/D', $from, $m) === 1) {
+            $back = $m[1] === 'run' ? '/runs/' . $m[2] : '/profiles/' . $profile->id . '/backups/' . $m[2];
+        }
+
+        return Response::redirect($context->urls->to($back));
     }
 
     /**

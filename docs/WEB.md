@@ -151,6 +151,14 @@ The form also has an *Encryption* section: the **public keys** (one per line, `a
 
 *Remove* asks first. The profile goes; the site is not touched; the backups stay unless you tick *Also delete its backups*.
 
+### Directories that cannot be read
+
+A backup warns about a directory that it cannot read (*Cannot read the directory: ...*): its files are not part of the backup. If that is as it should be,
+the table below the warnings (on the page of the finished backup and on the details of a backup) adds it: tick the directories (or all of them with the
+box in the head) and press *Leave out the ticked*. They go into the filters of the profile,
+anchored at the site root. Later backups do not enter it and do not warn. The filters can be changed in *Settings* at any time. The table is missing
+for a site with an agent, for a name that a pattern cannot express (`*` or `?` in it), and on the details of an encrypted backup, which does not show its warnings.
+
 ### Inactive sites
 
 A site that needs backups only now and then (a project in development, say) can be switched off instead of removed: *Settings* of the profile,
