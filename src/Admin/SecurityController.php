@@ -348,10 +348,10 @@ final class SecurityController
     {
         $id = Base64Url::encode($p->credential->id);
         $short = Html::e(substr($id, 0, 8));
-        $rename = '<form method="post" class="inline" action="' . Html::e($context->urls->to('/security/passkey/rename')) . '"><input type="hidden" name="' . Csrf::FIELD . '" value="' . Html::e($context->csrf()) . '">'
+        $rename = '<form method="post" class="row-form" action="' . Html::e($context->urls->to('/security/passkey/rename')) . '"><input type="hidden" name="' . Csrf::FIELD . '" value="' . Html::e($context->csrf()) . '">'
             . '<input type="hidden" name="id" value="' . Html::e($id) . '"><input type="text" name="name" value="' . Html::e($p->name) . '" maxlength="64" aria-label="New name of the passkey ' . Html::e($p->name) . '" autocomplete="off">'
             . '<button type="submit" class="secondary">Rename</button></form>';
-        $remove = '<form method="post" class="inline" action="' . Html::e($context->urls->to('/security/passkey/remove')) . '"><input type="hidden" name="' . Csrf::FIELD . '" value="' . Html::e($context->csrf()) . '">'
+        $remove = '<form method="post" class="row-form" action="' . Html::e($context->urls->to('/security/passkey/remove')) . '"><input type="hidden" name="' . Csrf::FIELD . '" value="' . Html::e($context->csrf()) . '">'
             . '<input type="hidden" name="id" value="' . Html::e($id) . '"><input type="password" name="remove_password" required autocomplete="current-password" placeholder="Password" aria-label="Your password, to remove the passkey ' . Html::e($p->name) . '">'
             . '<button type="submit" class="danger">Remove</button></form>';
 

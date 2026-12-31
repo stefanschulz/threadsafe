@@ -229,6 +229,10 @@ input[type="text"], input[type="password"], input[type="url"], select, textarea 
 }
 input[type="text"]:focus, input[type="password"]:focus, input[type="url"]:focus, select:focus, textarea:focus { border-color: var(--brass); }
 input[type="checkbox"] { accent-color: var(--brass-fill); }
+/* a field with its button on one line, in a table cell (passkeys) */
+form.row-form { display: flex; gap: 0.5rem; align-items: center; margin: 0 0 0.5rem; }
+form.row-form input:not([type="hidden"]) { flex: 1; min-width: 10rem; margin: 0; }
+form.row-form button { flex: none; min-width: 7.5rem; margin: 0; }
 ::placeholder { color: var(--text-faint); opacity: 1; }
 
 button, .button {
