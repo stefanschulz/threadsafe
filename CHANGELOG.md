@@ -8,6 +8,7 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ### Changed
 
+- The page of a running backup or check shows one line of what it does; before, a second line repeated it in nearly the same words.
 - An inactive site is grey on the dashboard, on its page and in the schedule table; before, its card kept the colour of the last state.
 
 ## [1.15.0] - 2026-12-29
