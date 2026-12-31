@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-31
+
+**Leaving out unreadable directories** from the page of a backup, and a tidier web interface. **Connectors:** unchanged apart from their version. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8.
+
 ### Added
 
 - A directory that a backup could not read can be left out of later backups from the page: the result of a backup and the details of a backup list these directories to tick (or all at once), and *Leave out the ticked* adds them to the filters.
@@ -14,6 +18,8 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 - The page of a running backup or check shows one line of what it does; before, a second line repeated it in nearly the same words.
 - An inactive site is grey on the dashboard, on its page and in the schedule table; before, its card kept the colour of the last state.
+- The table of the API clients keeps name, fingerprint and date whole; only the profiles wrap, and the button says just *Remove*.
+- Passkeys: a field and its button share a line. The buttons below the list of the retention rules keep their distance.
 
 ## [1.15.0] - 2026-12-29
 
