@@ -6,6 +6,10 @@ of the GitHub release (see "Making a release" in [AGENTS.md](AGENTS.md)).
 
 ## [Unreleased]
 
+## [1.17.0] - 2027-01-02
+
+**The Joomla connector in the list of updates** has a name and a description. **Connectors:** unchanged apart from their version. Proven by the unit tests and by the whole Docker stack on MariaDB 10.11; not run: the Docker stack on MySQL 8.4 and MariaDB 11.8.
+
 ### Changed
 
 - `extendant.json` names and describes the Joomla connector, so that the list of updates of Joomla can show both instead of a language key and "No description available".
