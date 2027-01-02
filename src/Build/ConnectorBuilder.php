@@ -37,7 +37,7 @@ final class ConnectorBuilder
     private const array KINDS = [
         'wordpress' => ['directory' => 'threadsafe-connector', 'main' => 'threadsafe-connector.php', 'version' => '/^( \* Version:\h+)\S+()/m', 'package' => 'threadsafe-connector-wordpress-', 'element' => 'threadsafe-connector'],
         'prestashop' => ['directory' => 'threadsafeconnector', 'main' => 'threadsafeconnector.php', 'version' => '/(\$this->version = \')[^\']+(\';)/', 'package' => 'threadsafe-connector-prestashop-', 'element' => 'threadsafeconnector'],
-        'joomla' => ['directory' => 'com_threadsafeconnector', 'main' => 'com_threadsafeconnector.xml', 'version' => '~(<version>)[^<]+(</version>)~', 'package' => 'threadsafe-connector-joomla-', 'top' => '', 'tool' => 'site/', 'element' => 'com_threadsafeconnector', 'targetplatform' => '(5\\.4|6\\.[0-9]+).*'],
+        'joomla' => ['directory' => 'com_threadsafeconnector', 'main' => 'com_threadsafeconnector.xml', 'version' => '~(<version>)[^<]+(</version>)~', 'package' => 'threadsafe-connector-joomla-', 'top' => '', 'tool' => 'site/', 'element' => 'com_threadsafeconnector', 'name' => 'ThreadSafe Connector', 'description' => 'Lets a central ThreadSafe back up this site by itself: encrypted backups, started and fetched by the schedule of your own server.', 'targetplatform' => '(5\\.4|6\\.[0-9]+).*'],
     ];
 
     private readonly string $source;
@@ -78,7 +78,8 @@ final class ConnectorBuilder
     /**
      * `extendant.json`, the file of a release that tells the website of the project which packages the release holds: the connector of each CMS with
      * its version (the one of the release) and the name of its ZIP. The website makes the update files of the CMS from it (`update.xml`,
-     * `update.json`), whose addresses the connectors carry.
+     * `update.json`), whose addresses the connectors carry. Joomla shows the `name` and the `description` of its package in the list of updates,
+     * so they are plain text, not language keys.
      *
      * @throws RuntimeException the version is not valid
      */
@@ -90,8 +91,10 @@ final class ConnectorBuilder
         $packages = [];
         foreach (['joomla', 'wordpress', 'prestashop'] as $kind) {
             $package = ['type' => $kind, 'element' => self::KINDS[$kind]['element'], 'version' => $version, 'zip' => self::packageName($version, $kind)];
-            if (isset(self::KINDS[$kind]['targetplatform'])) {
-                $package['targetplatform'] = self::KINDS[$kind]['targetplatform'];
+            foreach (['name', 'description', 'targetplatform'] as $field) {
+                if (isset(self::KINDS[$kind][$field])) {
+                    $package[$field] = self::KINDS[$kind][$field];
+                }
             }
             $packages[] = $package;
         }

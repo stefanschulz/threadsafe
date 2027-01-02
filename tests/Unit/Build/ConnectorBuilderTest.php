@@ -187,10 +187,14 @@ final class ConnectorBuilderTest extends TestCase
 
         self::assertSame(['download', 'threadsafe', 'ThreadSafe'], [$manifest['type'], $manifest['element'], $manifest['name']]);
         self::assertSame([
-            ['type' => 'joomla', 'element' => 'com_threadsafeconnector', 'version' => '1.10.0', 'zip' => 'threadsafe-connector-joomla-1.10.0.zip', 'targetplatform' => '(5\.4|6\.[0-9]+).*'],
+            ['type' => 'joomla', 'element' => 'com_threadsafeconnector', 'version' => '1.10.0', 'zip' => 'threadsafe-connector-joomla-1.10.0.zip', 'name' => 'ThreadSafe Connector', 'description' => $manifest['packages'][0]['description'], 'targetplatform' => '(5\.4|6\.[0-9]+).*'],
             ['type' => 'wordpress', 'element' => 'threadsafe-connector', 'version' => '1.10.0', 'zip' => 'threadsafe-connector-wordpress-1.10.0.zip'],
             ['type' => 'prestashop', 'element' => 'threadsafeconnector', 'version' => '1.10.0', 'zip' => 'threadsafe-connector-prestashop-1.10.0.zip'],
         ], $manifest['packages']);
+        $xml = (string) file_get_contents(dirname(__DIR__, 3) . '/satellites/joomla/com_threadsafeconnector/com_threadsafeconnector.xml');
+        self::assertLessThanOrEqual(100, strlen($manifest['packages'][0]['name']));
+        self::assertStringContainsString('<name>' . $manifest['packages'][0]['name'] . '</name>', $xml, 'the update list names it as the extension manager does');
+        self::assertStringContainsString('<description>' . $manifest['packages'][0]['description'], $xml, 'and says the same about it');
         self::assertSame(1, preg_match('/^' . $manifest['packages'][0]['targetplatform'] . '$/', '5.4'));
         self::assertSame(1, preg_match('/^' . $manifest['packages'][0]['targetplatform'] . '$/', '6.1'));
         self::assertSame(0, preg_match('/^' . $manifest['packages'][0]['targetplatform'] . '$/', '5.3'));
